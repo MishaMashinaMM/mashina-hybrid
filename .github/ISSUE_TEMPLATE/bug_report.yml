@@ -1,0 +1,37 @@
+name: Sampler bug report
+description: Report a reproducible MASHINA DRUM SAMPLER problem.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not reflash just to reproduce a bug. Flashing is destructive; back up first.
+  - type: input
+    id: version
+    attributes:
+      label: Firmware version and build commit
+      placeholder: v0.1 · FM-1_920 · build SHA
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: FM1 revision, CPU settings, MIDI connections, browser/OS if relevant
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include the installer report or screenshots if relevant.
+    validations:
+      required: true

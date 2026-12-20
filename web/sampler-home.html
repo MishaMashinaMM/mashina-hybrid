@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="MASHINA DRUM SAMPLER: live 32-pad sample firmware for the M-VAVE FM1."><title>MASHINA DRUM SAMPLER</title><link rel="stylesheet" href="sampler-site.css"></head>
+<body><main><nav class="site-nav"><a href="./" aria-current="page">Home</a><a href="webapp/installer/">Installer</a><a href="web-library/">Web Library</a><a href="emu/">Emulator</a><a href="manual/">Manual</a><a href="https://github.com/MishaMashinaMM/mashina-sampler">Source</a></nav>
+<h1>MASHINA<br>DRUM SAMPLER</h1>
+<p class="lead">Live sample instrument for the M-VAVE FM1. Two independent 16-pad groups, one shared sample pool.</p>
+<p class="meta">v0.1 · FM-1_920 · Build @COMMIT@</p>
+<div class="tools">
+<a class="tool" href="webapp/installer/"><strong>Web Installer</strong><span>Install firmware via USB MIDI using Chrome or Edge.</span></a>
+<a class="tool" href="web-library/"><strong>Web Library</strong><span>Manage samples and kits, export sample banks and complete USB backups.</span></a>
+<a class="tool" href="emu/"><strong>Web Emulator</strong><span>Play and explore the firmware in your browser. No hardware needed.</span></a>
+<a class="tool" href="manual/"><strong>User manuals</strong><span>Controls, MIDI, samples, macros, kits and safe installation. Six languages.</span></a>
+</div>
+<div class="warning"><strong>Destructive flashing.</strong> Every firmware installation resets musical data and settings. Back up using the Web Library for your currently installed firmware first. No migration or backward compatibility.</div>
+<h2>Live performance</h2><ul><li>32 sample slots, 479 KiB shared PCM8 memory and 32 starter sounds.</li><li>Two MIDI groups, each with 16 pads and two sample layers per pad. Same or different MIDI channels.</li><li>Eight paired USER kits and 64 assignable MIDI CC macros.</li><li>USB/TRS MIDI, two Bluetooth MIDI controller connections, FAT32 USB sample banks and complete .MSB musical backups.</li><li>Adaptive ceiling of 60 sample-layer voices. Actual hardware capacity depends on CPU load and effects; the 60-voice ceiling is not a measured physical guarantee.</li></ul>
+<h2>Carry complete setups on a USB stick</h2><p>Export .MSB backups in Web Library, put them in the MASHINA-DRUM-SAMPLER folder on a FAT32 stick and load them from GLO → USB STORAGE through a powered OTG adapter. Each restores all eight kits, samples, current performance and CC macros without a reboot. The destructive-flash-and-restore workflow has been confirmed on a physical FM1. <a href="web-library/guide.html">Backup and restore guide</a>.</p>
+<footer><a href="firmware/mashina-drum-sampler-0.1.fwsc">Firmware package</a> · <a href="firmware/SHA256SUMS">SHA-256</a> · <a href="firmware/LICENSING.md">Licensing</a> · <a href="https://github.com/MishaMashinaMM/mashina-sampler/actions">Builds</a></footer>
+</main></body></html>

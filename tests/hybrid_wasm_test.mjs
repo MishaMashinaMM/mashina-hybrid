@@ -96,7 +96,7 @@ console.log('PASS: extended time, modulation type and source tune survive comple
 const frames=(n=3)=>{for(let i=0;i<n;i++)e.web_render(1024);};
 const button=b=>{e.web_buttons(1<<b);frames();e.web_buttons(0);frames();};
 frames(120);
-const EDIT=4,ENV=2,LFO=3,FX=0,SEL=1,PRESET=1;
+const EDIT=4,ENV=2,LFO=3,FX=0,SEL=1,PRESET=2;
 const switchTrack=(label,limit=57600,viaButton=false)=>{
  const track=e.web_ud_ui_state(3),clears=e.web_screen_metrics(0),pixels=e.web_screen_metrics(1);
  if(viaButton)button(SEL);else{e.web_enc(PRESET,1);frames();}

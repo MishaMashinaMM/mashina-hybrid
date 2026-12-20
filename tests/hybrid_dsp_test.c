@@ -57,6 +57,26 @@ int main(void){
     assert(v.pos<8192);
     start(&v,&h,&p,4096,0);assert(!hy_render(&bank,&v,&h,&p,a,128));
     bank.slot[0].len=LEN;
+    /* Periodic test tone: count upward zero crossings in the steady
+     * portion. Independent duration must preserve the requested octave
+     * relationship, not just the voice's active flag. */
+    bank.slot[0].len=LEN;
+    for(unsigned i=0;i<LEN;i++){int q=i%64;pcm[SMP_HEADER+i]=(uint8_t)(q<32?q*4-62:190-q*4);}
+    p=hy_defaults();p.engine=HY_STRETCH;p.time=200;p.grain=40;
+    unsigned crossings[3]={0,0,0};
+    for(unsigned k=0;k<3;k++){
+        start(&v,&h,&p,2048u<<k,0);
+        int32_t prev=0,y=0;
+        for(unsigned i=0;i<LEN;i++){
+            assert(hy_render(&bank,&v,&h,&p,&y,1));
+            if(i>RATE/10&&prev<0&&y>=0)crossings[k]++;
+            prev=y;
+        }
+    }
+    printf("Stretch zero crossings at octave down/root/up: %u/%u/%u\n",crossings[0],crossings[1],crossings[2]);
+    assert(crossings[0]>60&&crossings[0]<100);
+    assert(crossings[1]>125&&crossings[1]<190);
+    assert(crossings[2]>270&&crossings[2]<350);
     memset(pcm+SMP_HEADER,60,LEN);
     p=hy_defaults();p.engine=HY_STRETCH;p.start=30;p.end=32;p.time=hy_time_code(400);p.grain=100;
     start(&v,&h,&p,65536,0);

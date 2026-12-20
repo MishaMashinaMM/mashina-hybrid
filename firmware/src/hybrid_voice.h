@@ -29,7 +29,7 @@ static inline void hy_begin(hy_voice_t *h,smp_voice_t *v,const hy_params_t *p,ui
     v->begin+=start;v->len=end-start;v->pos=0;
     h->loop=gate&&p->play>=HY_LOOP;
     /* Q19.13 independent source transport, not the pitch-scaled step. */
-    h->speed=(uint32_t)((uint64_t)rate*8192u*100u/((uint64_t)fs*hy_time_percent(p->time)));
+    h->speed=hy_step(rate,4096u,fs)*100u/hy_time_percent(p->time);
     if(!h->speed)h->speed=1;
     h->hop=(uint16_t)(p->grain*fs/2000u);if(!h->hop)h->hop=1;
     /* Very short or high-pitched crops need shorter grains. Keeping two

@@ -15,7 +15,7 @@
 @font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-subset.woff") format("woff"); font-display: swap; }
 :root { --bg: #000; --fg: #fff; --dim: #b8b8b8; --rule: #555;
         --body: #1d1d1f; --tray: #141415; --part: #2a2a2d; --edge: #3a3a3e; --label: #d6d6d8;
-        --lit: #f2420c; --green: #f2420c; color-scheme: dark; }
+        --lit: #00c8b5; --green: #00c8b5; color-scheme: dark; }
 html, body { background: var(--bg); }
 body { margin: 0; color: var(--fg); font: 13px/1.6 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
 main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 32px; }
@@ -57,11 +57,11 @@ a { color: inherit; }
 .mid .slit { fill: #9a9a9e; }
 .dimlo .mid .slit { fill: #8a8a8e; }
 .held .face { stroke: var(--lit); stroke-width: 3; }
-.latched .face { stroke: #f2420c; stroke-width: 3; }
+.latched .face { stroke: #00c8b5; stroke-width: 3; }
 .start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px;
          background: rgba(0, 0, 0, .5); border-radius: 4% / 6%; }
 .start[hidden] { display: none; }
-.start button { font: inherit; font-size: 18px; padding: 12px 28px; background: #f2420c; color: #000; border: 0; cursor: pointer; }
+.start button { font: inherit; font-size: 18px; padding: 12px 28px; background: #00c8b5; color: #000; border: 0; cursor: pointer; }
 .start button:disabled { opacity: .4; cursor: progress; }
 .start p { margin: 0; max-width: 32em; text-align: center; color: #fff; }
 .keys, footer { margin: 16px 0 0; color: var(--dim); text-align: center; }
@@ -77,6 +77,7 @@ kbd { font: 600 11px ui-monospace, Menlo, monospace; border: 1px solid var(--rul
 footer { margin-top: 12px; font-size: 12px; }
 .midi-test { max-width: 900px; margin: 18px auto; padding: 12px 16px; border: 1px solid var(--rule); border-radius: 8px; }
 .midi-test summary { cursor: pointer; font-weight: 600; }
+.midi-test .pads[hidden]{display:none}
 .midi-test .controls, .midi-test .pads { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: end; }
 .midi-test label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .midi-test input { width: 70px; font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--rule); padding: 5px; }
@@ -175,8 +176,8 @@ footer small { font-size: 11px; opacity: .8; }
     <button id="midi-test-send-pc" type="button" disabled data-ml="sendPC">Send PC</button>
   </div>
   <p data-ml="pcHint">Use the panel SAVE page for kit recall; REC opens CC macros.</p>
-  <div class="pads" id="midi-test-pads" aria-label="Selected group pad MIDI assignments"></div>
-  <p id="midi-test-pad-status" data-ml="drums">G1 defaults to MIDI channel 1 and G2 to channel 2; both use notes 36–51. All Notes Off sends CC123 on every channel.</p>
+  <div class="pads" id="midi-test-pads" aria-label="Legacy MIDI pad map" hidden></div>
+  <p id="midi-test-pad-status" data-ml="drums">Tracks 1–6 default to MIDI channels 1–6. Every track is chromatic. All Notes Off sends CC123 on every channel.</p>
 </details>
 <p class="keys">
   <span><kbd>Z</kbd>–<kbd>'</kbd> <kbd>Q</kbd>–<kbd>O</kbd> keys</span>
@@ -348,7 +349,7 @@ function build(name) {
   const button = ([x, y, w, h], n, sub) => {
     const g = el("g", {});
     el("rect", { x, y, width: w, height: h, rx: 8, fill: "var(--part)", stroke: "var(--edge)", "stroke-width": 1.5, class: "face btn" }, g);
-    const ink = n === "REC" ? "#f2420c" : undefined;
+    const ink = n === "REC" ? "#00c8b5" : undefined;
     if (sub) { label(g, x + w / 2, y + h / 2 - 2, n, 10.8, SANS, ink); label(g, x + w / 2, y + h / 2 + 11, sub, 9.9); }
     else label(g, x + w / 2, y + h / 2 + 4.5, n, 12.6, SANS, ink);
     buttons.push({ g, bit: B[n], name: sub ? `${n} / ${sub}` : n });
@@ -693,6 +694,7 @@ for (let lane = 0; lane < 12; lane++) {
   testPads.push(pad);
 }
 function midiTestPadMap(map) {
+  if ("@PRODUCT_REPO@" === "mashina-hybrid") return;
   const active = map.notes.some(n => n <= 127);
   document.getElementById("midi-test-pad-status").textContent = active
     ? `G${map.track + 1} pad notes (live assignments). Set Channel to this group's RX channel.`

@@ -237,7 +237,7 @@ def build_app():
     flags = [*CFLAGS, "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_OTA_RAMONLY", "FELUCCA_CDC",
                  "FELUCCA_UART", "FELUCCA_UAC", "FELUCCA_UAC_TONE", "FELUCCA_UAC_48K", "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_FM4",
-                 "FELUCCA_CDC_DEFAULT", "FELUCCA_SEQ_PROBE", "FELUCCA_NO_SEQUENCER", "FELUCCA_UNIFIED_DRUMS",
+                 "FELUCCA_CDC_DEFAULT", "FELUCCA_SEQ_PROBE", "FELUCCA_NO_SEQUENCER", "FELUCCA_UNIFIED_DRUMS", "MASHINA_HYBRID",
                  "FELUCCA_FLASH_DIAG", "FELUCCA_LIB32", "FELUCCA_LIB32_WRITE", "FELUCCA_LIB96",
                  "FELUCCA_PROJECT_REFS", "FELUCCA_PROJECT_REFS_WRITE",
                  "FELUCCA_PROJECT_REFS_FORMAT", "FELUCCA_CLEAN_INSTALL_LAYOUT",
@@ -463,6 +463,8 @@ def mmio_check():
 def drum_sampler_device_test(sdk=None):
     """Build the destructive-only DRUM SAMPLER hardware test package."""
     global PRODUCT, VERSION
+    if os.environ.get("MASHINA_HYBRID") == "1":
+        raise SystemExit("HYBRID development build: use app-only audit, not the SAMPLER installer")
     PRODUCT, VERSION = "FM-1_920", "v0.1"
     flags = {
         "FELUCCA_UNIFIED_DRUMS": "1", "UD_CLASSIC": "1",

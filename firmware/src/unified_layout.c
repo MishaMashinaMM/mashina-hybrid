@@ -9,7 +9,11 @@
 #define UDLM_MAGIC 0x314D4455u /* UDM1 */
 /* Marker validates the current storage layout on normal boot only.
  * Every destructive installation erases it before the application starts. */
-#define UDLM_COMPAT 14u /* SMP4 and paired UDK8 groups; incompatible */
+#if MASHINA_HYBRID
+#define UDLM_COMPAT 15u /* distinct HYBRID layout identity, same safe sector map */
+#else
+#define UDLM_COMPAT 14u
+#endif
 typedef struct {uint32_t magic,version,kits,record,banks,project_base,crc;} udlm_t;
 static int udlm_valid(uint32_t copy)
 {
@@ -52,7 +56,11 @@ static int udlm_starter_kit(void)
     uint8_t h[SMP_HEADER];
     const smp_io_t io={ud_smp_boot_read,0,0,0};
     if(smp_read(&io,0,0,h,SMP_HEADER)||memcmp(h,SMP_MAGIC,4)||smp_get32(h+8)!=0||!smp_get32(h+12)||!smp_valid(&io,0,h))return 0;
-    memset(ud_store_stage,0,sizeof ud_store_stage);for(uint32_t t=0;t<UD_TRACKS;++t){ud_init_group(&ud_store_stage[t],t);ud_store_stage[t].pad[6].choke=ud_store_stage[t].pad[7].choke=1;}
+    memset(ud_store_stage,0,sizeof ud_store_stage);for(uint32_t t=0;t<UD_TRACKS;++t){ud_init_group(&ud_store_stage[t],t);
+#if !MASHINA_HYBRID
+        ud_store_stage[t].pad[6].choke=ud_store_stage[t].pad[7].choke=1;
+#endif
+    }
     memset(st_buf,0,UDL_BANK_BYTES);st_buf[0]=1;memcpy(st_buf+4,"STARTER KIT",11);
     ud_kit_pack(ud_store_stage,st_buf+20);ud_kit_finish(st_buf+20);
     if(!udl_record_valid(st_buf))return 1;

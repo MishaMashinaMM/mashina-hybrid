@@ -2203,7 +2203,13 @@ static int ud_cm_input(uint32_t *edges,uint32_t sections){
     uint32_t pressed=*edges;int32_t s;
     if(!cm_ui_open)return 0;
     if(pressed&(1u<<panel.btn[B_REC])){cm_ui_open=cm_wait=cm_delete=ud_cm_settle=0;ui.force=1;ud_ui_dirty=1;return 1;}
-    if(pressed&(1u<<panel.btn[B_SCL])){udg_track^=1u;ui.force=1;ud_ui_dirty=1;*edges=pressed&~(1u<<panel.btn[B_SCL]);return 1;}
+    if(pressed&(1u<<panel.btn[B_SCL])){
+#if MASHINA_HYBRID
+        hybrid_select_track(1);
+#else
+        udg_track^=1u;ui.force=1;ud_ui_dirty=1;
+#endif
+        *edges=pressed&~(1u<<panel.btn[B_SCL]);return 1;}
     if(pressed&(1u<<panel.btn[B_GLO])){cm_ui_open=0;cm_delete=0;if(cm_wait==1)cm_wait=0;ud_ui_dirty=1;ui.force=1;return 0;}
     if(pressed&sections){cm_ui_open=0;cm_delete=0;if(cm_wait==1)cm_wait=0;ui.force=1;ud_ui_dirty=1;}
     *edges=pressed;

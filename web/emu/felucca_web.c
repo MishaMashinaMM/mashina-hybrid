@@ -404,7 +404,13 @@ static int32_t web_ud_l[CTL],web_ud_r[CTL];
 static uint32_t web_ud_pos=CTL;
 EXPORT void web_ud_init(void){ud_init(&web_ud);ud_enable_tracks(&web_ud);web_ud_pos=CTL;}
 EXPORT uint32_t web_ud_hit(uint32_t note,uint32_t vel){return ud_hit(&web_ud,note,vel);}
-EXPORT uint32_t web_ud_hit_pad(uint32_t pad,uint32_t vel){return pad<32?ud_hit_track_pad(&web_ud,pad/16,pad%16,vel):0;}
+EXPORT uint32_t web_ud_hit_pad(uint32_t pad,uint32_t vel){
+#if MASHINA_HYBRID
+    return ud_hit_pad(&web_ud,pad,vel);
+#else
+    return pad<32?ud_hit_track_pad(&web_ud,pad/16,pad%16,vel):0;
+#endif
+}
 EXPORT uint32_t web_ud_hit_channel(uint32_t note,uint32_t vel,uint32_t ch){return ud_hit_from(&web_ud,note,vel,1,ch);}
 EXPORT void web_ud_panic(void){ud_panic(&web_ud);web_ud_pos=CTL;}
 EXPORT uint32_t web_ud_set(uint32_t pad,uint32_t layer,uint32_t field,int32_t value){return pad<32?ud_set_track(&web_ud,pad/16,pad%16,layer,field,value):1;}
@@ -442,7 +448,19 @@ EXPORT int32_t web_ud_track_get(uint32_t t,uint32_t p,uint32_t l,uint32_t f){ret
 EXPORT uint32_t web_ud_track_rx(uint32_t t,uint32_t rx){if(t>=UD_TRACKS||rx>16)return 1;ud_device.tracks[t].rx=rx;ud_device.live_rx[t]=0;return 0;}
 EXPORT uint32_t web_ud_random_mask(uint32_t t){return t<UDR_TRACKS?ud_random_mask[t]:0;}
 EXPORT uint32_t web_ud_saved_rx(uint32_t t){return t<UD_TRACKS?ud_device.tracks[t].rx:0;}
-EXPORT uint32_t web_ud_track_busy(uint32_t t){uint32_t n=0;for(uint32_t i=0;i<UD_VOICES;++i)n+=ud_device.voice[i].active&&ud_device.voice[i].track==t;return n;}
+EXPORT uint32_t web_ud_track_busy(uint32_t t){uint32_t n=0;for(uint32_t i=0;i<UD_VOICES;++i)n+=ud_device.voice[i].active&&
+#if MASHINA_HYBRID
+    ud_device.voice[i].source!=UD_PREVIEW_SOURCE&&ud_device.voice[i].pad==t;
+#else
+    ud_device.voice[i].track==t;
+#endif
+    return n;}
+#if MASHINA_HYBRID
+EXPORT uint32_t web_hybrid_tracks(void){return HYBRID_TRACKS;}
+EXPORT uint32_t web_hybrid_select(uint32_t t){if(t>=HYBRID_TRACKS)return 1;hybrid_select_track((int32_t)t-ud_ui_pad);return 0;}
+EXPORT uint32_t web_hybrid_root(uint32_t t){return t<HYBRID_TRACKS?ud_device.kit[0].pad[t].note:255u;}
+EXPORT uint32_t web_hybrid_rx(uint32_t t){return t<HYBRID_TRACKS?ud_device.kit[0].pad[t].channel:255u;}
+#endif
 EXPORT uint32_t web_ud_device_busy(void){return ud_busy(&ud_device);}
 EXPORT uint32_t web_ud_device_hit_pad(uint32_t pad,uint32_t vel){ud_apply_device_budget(load_tight);return ud_hit_pad(&ud_device,pad,vel);}
 EXPORT uint32_t web_ud_library_slots(void){return UDL_SLOTS;}

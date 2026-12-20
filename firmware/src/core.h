@@ -12,6 +12,9 @@
 #ifndef FELUCCA_UNIFIED_DRUMS
 #define FELUCCA_UNIFIED_DRUMS 0
 #endif
+#ifndef MASHINA_HYBRID
+#define MASHINA_HYBRID 0 /* opt in to the HYBRID development engine */
+#endif
 #ifndef UD_VOICES
 #define UD_VOICES 60u /* sampler: four additional fade slots; adaptive governor starts at 16 */
 #endif

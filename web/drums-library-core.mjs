@@ -4,7 +4,7 @@
  */
 import {KIND,crc32} from './drums-library-protocol.mjs';
 export {KIND,crc32};
-export const SIZE=[2892,1184,0],COUNT=[1,8,0],FORMAT='MASHINA-DRUM-SAMPLER',VERSION=1;
+export const SIZE=[2892,1184,0],COUNT=[1,8,0],FORMAT='MASHINA-HYBRID',VERSION=1;
 export const USER_COUNT=8,LIBRARY_COUNT=0,KIT_COUNT=8,SNAPSHOT_COUNT=9;
 export const zero=k=>new Uint8Array(SIZE[k]);
 export const equal=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
@@ -20,8 +20,8 @@ export const refs=d=>d[0]?Array.from(d.slice(1,5)).filter(x=>x!==255):[];
 export const references=(snap,id)=>snap.projects.flatMap((p,i)=>refs(p).includes(id)?[i]:[]);
 export const currentRefs=d=>Array.from(new Set([d[602],d[1210]].filter(Boolean).map(x=>x-1)));
 export function record(k,d,validate){
- invariant(d instanceof Uint8Array&&d.length===SIZE[k],'Wrong DRUM SAMPLER record size');
- invariant(validate(k,d),'Invalid DRUM SAMPLER record');
+ invariant(d instanceof Uint8Array&&d.length===SIZE[k],'Wrong HYBRID record size');
+ invariant(validate(k,d),'Invalid HYBRID record');
  return d;
 }
 export function envelope(k,d){return {crc32:crc32(d).toString(16).padStart(8,'0'),hex:Array.from(d,x=>x.toString(16).padStart(2,'0')).join('')};}
@@ -39,8 +39,8 @@ function portableProject(x,validate){
  const normalized=d.slice();for(let t=0;t<4;t++)if(normalized[1+t]!==255)normalized[1+t]=t;
  record(KIND.PROJECT,normalized,validate);return d;
 }
-const document=(type,body)=>({format:FORMAT,version:VERSION,protocol:7,type,...body});
-const checkDoc=(j,type)=>invariant(j&&j.format===FORMAT&&j.version===VERSION&&j.protocol===7&&(!type||j.type===type),'Not a supported MASHINA DRUM SAMPLER JSON file');
+const document=(type,body)=>({format:FORMAT,version:VERSION,protocol:8,type,...body});
+const checkDoc=(j,type)=>invariant(j&&j.format===FORMAT&&j.version===VERSION&&j.protocol===8&&(!type||j.type===type),'Not a supported MASHINA HYBRID JSON file');
 export function kitItem(data,origin='Collection',sourceSlot=null){
  invariant(data[0]===1,'Empty kits cannot be collected');return {data:data.slice(),origin,sourceSlot};
 }
@@ -63,7 +63,7 @@ export function importCollection(j,validate,origin='Imported'){
   invariant(Array.isArray(j.kits)&&j.kits.length<=4096,'Invalid or oversized kit collection');
   return {kits:j.kits.map(x=>itemFromJSON(x,validate,origin)),projects:[]};
  }
- throw Error('Unsupported DRUM SAMPLER JSON type');
+ throw Error('Unsupported HYBRID JSON type');
 }
 export function cloneSnapshot(s){return {kits:s.kits.map(d=>d.slice()),projects:s.projects.map(d=>d.slice()),current:s.current.slice()};}
 export function validateSnapshot(s,validate){

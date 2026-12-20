@@ -6,6 +6,11 @@
 #include <string.h>
 #define SMP_EXPANDED_HOST_TEST 1
 #include "../firmware/src/sequencer_usb_bank.h"
+#if defined(MASHINA_HYBRID) && MASHINA_HYBRID
+#define TEST_FOLDER "mashina-hybrid"
+#else
+#define TEST_FOLDER "mashina-drum-sampler"
+#endif
 #define BLOCKS 70000u
 #define FAT 32u
 #define DATA 632u
@@ -32,11 +37,11 @@ int main(void){
  disk=calloc(BLOCKS,512u);assert(disk);
  uint8_t *b=at(0);le16(b+11,512);b[13]=1;le16(b+14,FAT);b[16]=1;smp_put32(b+32,BLOCKS);smp_put32(b+36,600);smp_put32(b+44,2);b[510]=0x55;b[511]=0xaa;
  fatlink(2,0x0fffffff);fatlink(3,0x0fffffff);fatlink(4,0x0fffffff);fatlink(5,0x0fffffff);fatlink(6,9);fatlink(9,7);fatlink(7,8);fatlink(8,0x0fffffff);
- unsigned o=longdir(clu(2),"mashina-drum-sampler-125","MASHIN~1   ",3);
- o+=longdir(clu(2)+o,"mashina-drum-sampler-2","MASHIN~2   ",4);
- o+=longdir(clu(2)+o,"mashina-drum-sampler-10","MASHIN~3   ",5);
- o+=longdir(clu(2)+o,"mashina-drum-sampler-no","MASHIN~4   ",3);
- longdir(clu(2)+o,"mashina-drum-sampler","MASHIN~5   ",10);
+ unsigned o=longdir(clu(2),TEST_FOLDER "-125","MASHIN~1   ",3);
+ o+=longdir(clu(2)+o,TEST_FOLDER "-2","MASHIN~2   ",4);
+ o+=longdir(clu(2)+o,TEST_FOLDER "-10","MASHIN~3   ",5);
+ o+=longdir(clu(2)+o,TEST_FOLDER "-no","MASHIN~4   ",3);
+ longdir(clu(2)+o,TEST_FOLDER,"MASHIN~5   ",10);
  fatlink(10,0x0fffffff);
  unsigned z=longdir(clu(10),"Industrial percussion.SmP","INDUST~1SMP",6);
  clu(10)[z-32+11]=32;smp_put32(clu(10)+z-32+28,sizeof bank);

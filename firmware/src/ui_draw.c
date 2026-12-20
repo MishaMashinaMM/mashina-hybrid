@@ -2144,7 +2144,7 @@ static void draw_splash(void)
     lcd_fill(0, 0, 240, 240, T_BG);
     draw_text_box(0, 24, 240, FELUCCA_UNIFIED_DRUMS?&AF_M:&AF_L, "MASHINA", T_VALUE, 1);
     splash_cog();
-    draw_text_box(0, 146, 240, &AF_M, FELUCCA_UNIFIED_DRUMS?"DRUM SAMPLER":"FM1 PERFORMANCE FW", T_TEXT, 1);
+    draw_text_box(0, 146, 240, &AF_M, MASHINA_HYBRID?"HYBRID":FELUCCA_UNIFIED_DRUMS?"DRUM SAMPLER":"FM1 PERFORMANCE FW", T_TEXT, 1);
     draw_text_box(0, 178, 240, &AF_X, "based on Jiant by Juan Jiant", T_MID, 1);
     draw_text_box(0, 193, 240, &AF_X, "Misha Mashina", T_MID, 1);
     draw_text_box(0, 220, 240, &AF_X, version, T_DIM, 1);

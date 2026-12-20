@@ -1084,10 +1084,19 @@ static void key_on(uint32_t k, track_t *t)
 {
 #if FELUCCA_UNIFIED_DRUMS
     (void)t;
+#if MASHINA_HYBRID
+    if(k<27u&&!ud_save_quiet&&!ud_smp_flash_busy&&!usb_bank_active){
+        kb_note[k]=(uint8_t)ud_hybrid_local_note(&ud_device,k);
+        kb_trk[k]=ud_device.hybrid_selected;
+        last_note=kb_note[k];last_note_serial++;
+        ud_hybrid_hit(&ud_device,kb_trk[k],kb_note[k],100,HYBRID_LOCAL_SOURCE,kb_trk[k]);
+    }else kb_note[k]=KB_SILENT;
+#else
     if(k<UD_PADS&&!ud_save_quiet&&!ud_smp_flash_busy&&!usb_bank_active){
         last_note=ud_track_kit(&ud_device,ud_device.selected)->pad[k].note;last_note_serial++;
         ud_hit_pad(&ud_device,k,100);
     }
+#endif
     kb_on[k]=kb_sn[k]=0;
     return;
 #endif
@@ -1211,9 +1220,20 @@ static void keyboard_block(void)
         return;
     }
     #if FELUCCA_UNIFIED_DRUMS
+#if MASHINA_HYBRID
+    for(k=0;k<27u;++k)if(ch&(1u<<k)){
+        if(cur&(1u<<k)){
+            if(!kb_asleep)key_on(k,&trk[0]);else kb_note[k]=KB_SILENT;
+        }else if(kb_note[k]!=KB_SILENT){
+            ud_hybrid_release(&ud_device,kb_note[k],HYBRID_LOCAL_SOURCE,kb_trk[k]);
+            kb_note[k]=KB_SILENT;
+        }
+    }
+#else
     for(k=0;k<UD_PADS;++k)if((ch&cur)&(1u<<k)){
         if(!kb_asleep)key_on(k,&trk[0]);
     }
+#endif
     kb_prev=cur;return;
     #endif
     lay = (fm1_in.buttons & kb_mask) != 0u || fx_lock_on;
@@ -2494,8 +2514,13 @@ static void events_block(uint32_t n)
             ud_release_source(&ud_device,source,16);continue;
         }
         if(status>=0x80u&&status<0xf0u)ud_preview_rx[ch]++;
-        if(st==0x90u){if(d2&&!ud_save_quiet&&!ud_smp_flash_busy)ud_hit_from(&ud_device,d1,d2,source,ch);continue;}
-        if(st==0x80u)continue;
+        if(st==0x90u&&d2){if(!ud_save_quiet&&!ud_smp_flash_busy)ud_hit_from(&ud_device,d1,d2,source,ch);continue;}
+        if(st==0x80u||st==0x90u){
+#if MASHINA_HYBRID
+            ud_hybrid_release(&ud_device,d1,source,ch);
+#endif
+            continue;
+        }
         if(st==0xB0u&&(d1==120u||d1==123u)){
             ud_release_source(&ud_device,source,ch);continue;
         }

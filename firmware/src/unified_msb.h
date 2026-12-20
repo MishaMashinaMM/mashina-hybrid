@@ -4,6 +4,11 @@
  * A full validation pass precedes all changes. Later I/O errors may leave
  * individual committed records or an empty sample bank: not globally atomic.
  */
+#if MASHINA_HYBRID
+#define MSB_MAGIC "HSB1"
+#else
+#define MSB_MAGIC "MSB1"
+#endif
 #define MSB_HEADER 72u
 #define MSB_RECORDS (UDL_SLOTS*UDL_REC+UDS_BYTES)
 #define MSB_SAMPLE_OFF (MSB_HEADER+MSB_RECORDS)
@@ -44,7 +49,7 @@ done:
  * All words little endian. Record order: current, kits 1..8, SMP4. */
 static int msb_header_valid(const uint8_t *h,uint32_t size){
     uint32_t n=smp_get32(h+20);
-    return !memcmp(h,"MSB1",4)&&smp_get32(h+4)==1u&&smp_get32(h+8)==UDS_BYTES&&
+    return !memcmp(h,MSB_MAGIC,4)&&smp_get32(h+4)==1u&&smp_get32(h+8)==UDS_BYTES&&
         smp_get32(h+12)==UDL_REC&&smp_get32(h+16)==UDL_SLOTS&&
         n>=SMP_HEADER&&n<=SMP_BANK_BYTES&&size==MSB_SAMPLE_OFF+n&&
         !smp_get32(h+64)&&ud_crc(h,68)==smp_get32(h+68);

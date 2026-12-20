@@ -5,6 +5,13 @@
  * Both groups must validate before modifying a live kit. */
 #ifndef SAMPLER_KIT_CODEC_H
 #define SAMPLER_KIT_CODEC_H
+#if defined(MASHINA_HYBRID) && MASHINA_HYBRID
+#define UD_GROUP_MAGIC "HYG1"
+#define UD_KIT_MAGIC "HYK1"
+#else
+#define UD_GROUP_MAGIC "UDG1"
+#define UD_KIT_MAGIC "UDK8"
+#endif
 #define UD_GROUP_PAD_WIRE 35u
 #define UD_GROUP_PAYLOAD (UD_PADS*UD_GROUP_PAD_WIRE+4u)
 #define UD_GROUP_WIRE (12u+UD_GROUP_PAYLOAD)
@@ -42,7 +49,7 @@ static int ud_layer_unpack_sampler(ud_layer_t *l,const uint8_t *w){
     return ud_layer_valid(l);
 }
 static void ud_group_pack(const ud_kit_t *kit,uint8_t *out){
-    memset(out,0,UD_GROUP_WIRE);memcpy(out,"UDG1",4);ud_put32(out+4,UD_GROUP_PAYLOAD);
+    memset(out,0,UD_GROUP_WIRE);memcpy(out,UD_GROUP_MAGIC,4);ud_put32(out+4,UD_GROUP_PAYLOAD);
     for(uint32_t i=0;i<UD_PADS;++i){
         const ud_pad_t *p=&kit->pad[i];uint8_t *w=out+12+i*UD_GROUP_PAD_WIRE;
         w[0]=p->note|(p->enabled<<7);w[1]=p->channel|(p->choke<<5);w[2]=p->retrigger;
@@ -57,7 +64,7 @@ static int ud_group_unpack_pad(ud_pad_t *p,const uint8_t *w){
     return ud_layer_unpack_sampler(&p->layer[0],w+3)&&ud_layer_unpack_sampler(&p->layer[1],w+19);
 }
 static int ud_group_validate(const uint8_t *in,uint32_t n){
-    if(n!=UD_GROUP_WIRE||memcmp(in,"UDG1",4)||ud_le32(in+4)!=UD_GROUP_PAYLOAD||ud_le32(in+8)!=ud_crc(in+12,UD_GROUP_PAYLOAD))return 0;
+    if(n!=UD_GROUP_WIRE||memcmp(in,UD_GROUP_MAGIC,4)||ud_le32(in+4)!=UD_GROUP_PAYLOAD||ud_le32(in+8)!=ud_crc(in+12,UD_GROUP_PAYLOAD))return 0;
     for(uint32_t i=12+UD_PADS*UD_GROUP_PAD_WIRE;i<UD_GROUP_WIRE;++i)if(in[i])return 0;
     for(uint32_t i=0;i<UD_PADS;++i){ud_pad_t p;if(!ud_group_unpack_pad(&p,in+12+i*UD_GROUP_PAD_WIRE))return 0;}
     return 1;
@@ -68,12 +75,12 @@ static int ud_group_decode(ud_kit_t *out,const uint8_t *in,uint32_t n){
     return 0;
 }
 static void ud_kit_pack(const ud_kit_t *kit,uint8_t *out){
-    memcpy(out,"UDK8",4);ud_put32(out+4,UD_KIT_PAYLOAD);
+    memcpy(out,UD_KIT_MAGIC,4);ud_put32(out+4,UD_KIT_PAYLOAD);
     for(uint32_t t=0;t<UD_TRACKS;++t)ud_group_pack(&kit[t],out+12+t*UD_GROUP_WIRE);
 }
 static void ud_kit_finish(uint8_t *out){ud_put32(out+8,ud_crc(out+12,UD_KIT_PAYLOAD));}
 static int ud_kit_decode(ud_kit_t *out,const uint8_t *in,uint32_t n){
-    if(n!=UD_KIT_WIRE||memcmp(in,"UDK8",4)||ud_le32(in+4)!=UD_KIT_PAYLOAD||ud_le32(in+8)!=ud_crc(in+12,UD_KIT_PAYLOAD))return 1;
+    if(n!=UD_KIT_WIRE||memcmp(in,UD_KIT_MAGIC,4)||ud_le32(in+4)!=UD_KIT_PAYLOAD||ud_le32(in+8)!=ud_crc(in+12,UD_KIT_PAYLOAD))return 1;
     for(uint32_t t=0;t<UD_TRACKS;++t)if(!ud_group_validate(in+12+t*UD_GROUP_WIRE,UD_GROUP_WIRE))return 2;
     for(uint32_t t=0;t<UD_TRACKS;++t)ud_group_decode(&out[t],in+12+t*UD_GROUP_WIRE,UD_GROUP_WIRE);
     return 0;

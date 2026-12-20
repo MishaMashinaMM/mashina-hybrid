@@ -38,6 +38,7 @@ fi
 emcc ${EMU_OPT:--O2} -ffp-contract=off -std=gnu99 -w ${EMU_CFLAGS:-} \
     "-DFELUCCA_NO_SEQUENCER=${FELUCCA_NO_SEQUENCER:-1}" \
     "-DFELUCCA_UNIFIED_DRUMS=${FELUCCA_UNIFIED_DRUMS:-0}" \
+    "-DMASHINA_HYBRID=${MASHINA_HYBRID:-0}" \
     "-DUD_VOICES=${UD_VOICES:-60}" \
     "-DMASHINA_EMU_REFS=${MASHINA_EMU_REFS:-0}" \
     "-DMASHINA_EMU_LIB96=${MASHINA_EMU_LIB96:-0}" \
@@ -58,6 +59,12 @@ if [ "${FELUCCA_UNIFIED_DRUMS:-0}" = 1 ]; then
     PRODUCT_NAME="MASHINA DRUM SAMPLER"
     PRODUCT_REPO=mashina-sampler
     PRODUCT_TAGLINE="FM1 DRUM SAMPLER"
+fi
+if [ "${MASHINA_HYBRID:-0}" = 1 ]; then
+    PRODUCT_NAME="MASHINA HYBRID"
+    PRODUCT_REPO=mashina-hybrid
+    PRODUCT_TAGLINE="CHROMATIC SAMPLE INSTRUMENT"
+    EMU_STORE_SUFFIX="-mashina-hybrid-dev1"
 fi
 sed -e "s/@SEL_LABEL@/$SEL_LABEL/g" -e "s/@VERSION@/$VERSION/g" -e "s/@PREVIEW@/$PREVIEW/g" -e "s/@LIBRARY_SLOTS@/$LIBRARY_SLOTS/g" \
     -e 's#../mashina-nav.css#./mashina-nav.css#g' \

@@ -2,7 +2,7 @@
 
 Development repository for a polyphonic, chromatically playable sample-based synthesizer for the M-VAVE FM1.
 
-**Status: source foundation only — not an installable HYBRID firmware.** The imported SAMPLER firmware, build tools, web components and reference documentation still describe DRUM SAMPLER. Do not flash an inherited sampler package as HYBRID.
+**Status: Stage 1 development branch — not an installable HYBRID firmware.** The opt-in engine now has six chromatic tracks, a turquoise UI, a 32-sample C3 starter and an independent portable backup identity. The inherited SAMPLER installer must not be flashed as HYBRID. See [Stage 1 development notes](docs/HYBRID-STAGE1.md).
 
 ## Foundation
 
@@ -15,7 +15,7 @@ Imported from [mashina-sampler main at 1302585](https://github.com/MishaMashinaM
 
 ## Development targets
 
-1. Six independent chromatic instrument tracks sharing 32 sample slots; configurable root note, MIDI channel, levels, envelopes, and weighted polyphony.
+1. Six independent chromatic instrument tracks sharing 32 sample slots; configurable root note, MIDI channel, levels, gate, velocity range, FX sends and weighted polyphony. ADSR expansion and real-time measurements remain pending.
 2. Classic, duration-preserving stretch and granular playback.
 3. Cross-track audio modulation: AM/RM, FM/PM, envelope-following and filter modulation.
 4. Per-track/per-voice routing and algorithms.

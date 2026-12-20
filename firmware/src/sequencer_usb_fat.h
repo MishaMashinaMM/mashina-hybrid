@@ -42,6 +42,11 @@ static uint32_t sf_next(sqfat_t *f,uint32_t c){
 static uint32_t sf_lba(sqfat_t *f,uint32_t c){return f->data+(c-2)*f->spc;}
 static uint32_t sf_checksum(const uint8_t *e){uint8_t s=0;for(unsigned i=0;i<11;i++)s=(uint8_t)(((s&1)?128:0)+(s>>1)+e[i]);return s;}
 /* Scan one directory for the named folder or for its .SMP/.MSB files. */
+#if defined(MASHINA_HYBRID) && MASHINA_HYBRID
+#define SQ_USB_FOLDER "MASHINA-HYBRID"
+#else
+#define SQ_USB_FOLDER "MASHINA-DRUM-SAMPLER"
+#endif
 static int sf_scan(sqfat_t *f,uint32_t c,sqfat_named_t *named,uint32_t cap,uint32_t *count,uint32_t *folder){
     static const uint8_t at[13]={1,3,5,7,9,14,16,18,20,22,24,28,30};
     char name[261];uint32_t ord=0,sum=256,steps=0;memset(name,0,sizeof name);
@@ -63,7 +68,7 @@ static int sf_scan(sqfat_t *f,uint32_t c,sqfat_named_t *named,uint32_t cap,uint3
                 uint32_t clu=((sf_le(e+20,2)<<16)|sf_le(e+26,2))&0x0fffffff;
                 if(!(e[11]&0x0e)&&sf_cluster(f,clu)){
                     int lfn=!ord&&sum==sf_checksum(e);
-                    if(folder&&(e[11]&16)&&lfn&&!memcmp(name,"MASHINA-DRUM-SAMPLER",sizeof("MASHINA-DRUM-SAMPLER"))){
+                    if(folder&&(e[11]&16)&&lfn&&!memcmp(name,SQ_USB_FOLDER,sizeof(SQ_USB_FOLDER))){
                         if(*folder)return -2;*folder=clu;
                     }else if(named&&!(e[11]&16)){
                         if(!lfn){

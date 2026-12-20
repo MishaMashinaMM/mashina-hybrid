@@ -56,7 +56,7 @@ async function connect(){
   device?.close();device=null;sampleWorkspace.setCapability(null);backupWorkspace.reset();
   let lost=false;
   const link=await openMidi(ports.access,pair,{onDisconnect:()=>{lost=true;device=null;sampleWorkspace.setCapability(null);backupWorkspace.reset();offline=!!snapshot;status('FM1 disconnected. Refresh before any further writes.');if(!busy)render();}});
-  try{progress('Checking MASHINA DRUM SAMPLER protocol…',0,SNAPSHOT_COUNT);const cap=await link.protocol.connect();if(!cap.ready)throw Error('DRUM SAMPLER storage not ready. No changes made.');
+  try{progress('Checking MASHINA HYBRID protocol…',0,SNAPSHOT_COUNT);const cap=await link.protocol.connect();if(!cap.ready)throw Error('HYBRID storage not ready. No changes made.');
    const sampleCap=await link.protocol.sampleCapability();
    const s=await capture(link.protocol,validator.validate,progress);
    if(lost||!link.connected)throw Error('FM1 disconnected during inspection');
@@ -74,7 +74,7 @@ function download(j,defaultName){
 }
 function downloadBinary(data,defaultName){
  const wrap=el('div'),input=el('input');input.value=defaultName;input.setAttribute('aria-label','USB backup filename');input.style.width='100%';
- wrap.append(el('p','Save this .MSB file in the MASHINA-DRUM-SAMPLER folder on a FAT32 USB stick.'),input);
+ wrap.append(el('p','Save this .MSB file in the MASHINA-HYBRID folder on a FAT32 USB stick.'),input);
  showModal('Export USB backup',wrap,[{label:'Cancel',run:closeModal},{label:'Save',primary:true,run:()=>{
   let n=input.value.trim();if(!n||/[\\/:*?"<>|]/.test(n)){input.focus();return;}if(!n.toUpperCase().endsWith('.MSB'))n+='.MSB';
   const url=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'})),a=el('a');
@@ -191,7 +191,7 @@ const action=(id,fn)=>$(id).onclick=async()=>{if(busy)return;try{await fn();}cat
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{if(!busy)changeTab(b.dataset.tab);};
 action('connect',connect);action('disconnect',()=>disconnect());action('refresh',refresh);
 action('kit-open',()=>importList('kits',true));action('kit-import',()=>importList('kits',false));
-action('kit-save',()=>download(collectionJSON(kits),'mashina-drum-sampler-kits.json'));
+action('kit-save',()=>download(collectionJSON(kits),'mashina-hybrid-kits.json'));
 action('add-factory',()=>addKits(validator.factory));action('add-slot',()=>addKits([kitItem(snapshot.kits[kitSlot],label(KIND.KIT,kitSlot),kitSlot)]));
 action('add-bank',()=>{const start=tab==='library'?USER_COUNT:0;addKits(snapshot.kits.slice(start,start+USER_COUNT).flatMap((d,i)=>d[0]?[kitItem(d,label(KIND.KIT,start+i),start+i)]:[]));});
 action('select-filtered-kits',()=>{selected=new Set(visibleKits().map(x=>x.i));renderCollection();buttons();});
@@ -212,8 +212,8 @@ action('project-clear',()=>{snapshot.projects[projectSlot]=zero(KIND.PROJECT);re
 action('project-undo',()=>{snapshot.projects[projectSlot]=copy(base.projects[projectSlot]);render();});
 action('project-queue',()=>{const x=projects[projectSelected],slots=Array.from({length:4},(_,t)=>+$('dep-'+t).value);snapshot.projects[projectSlot]=remapProject(x,slots,snapshot,validator.validate);render();status('Section queued for '+label(KIND.PROJECT,projectSlot));});
 $('project-target').onchange=e=>selectProjectSlot(+e.target.value);$('project-search').oninput=renderProjects;
-action('save-backup',()=>download(backupJSON(base),'mashina-drum-sampler-kits-backup.json'));
-action('save-workspace',()=>{planChanges(base,snapshot,validator.validate,{restoreCurrent});download(backupJSON(snapshot),'mashina-drum-sampler-performance.json');});
+action('save-backup',()=>download(backupJSON(base),'mashina-hybrid-kits-backup.json'));
+action('save-workspace',()=>{planChanges(base,snapshot,validator.validate,{restoreCurrent});download(backupJSON(snapshot),'mashina-hybrid-performance.json');});
 action('factory-export',()=>download(factoryExport(base),'mashina-drums-refined-factory-kits.json'));
 action('open-workspace',async()=>{const f=await readFile();if(!f)return;const s=importBackup(f.json,validator.validate);if((device||queueCount())&&!(await question('Open offline workspace?','Disconnect FM1 and replace the staged workspace with this backup.','Open offline')))return;device?.close();device=null;backupWorkspace.reset();setWorkspace(s,true);status('Offline workspace: '+f.name);render();});
 action('load-restore',async()=>{const f=await readFile();if(!f)return;restoreFile=importBackup(f.json,validator.validate);$('restore-info').textContent=f.name+' · validated complete backup';render();});
@@ -223,7 +223,7 @@ action('apply',async()=>{
  const steps=planChanges(base,snapshot,validator.validate,{restoreCurrent});if(!steps.length)return;
  const affected=steps.filter(s=>s.refs.length&&s.to[0]);const info=steps.map(s=>label(s.kind,s.id)+': '+nameOf(s.kind,s.from)+' → '+nameOf(s.kind,s.to)+(s.refs.length?' (references '+s.refs.map(p=>label(KIND.PROJECT,p)).join(', ')+')':'')).join('\n');
  if(!(await question('Write '+steps.length+' verified changes?','Stop playing and do not operate FM1 during transfer. Save a backup first if needed. Writes are individually verified, not one atomic transaction. '+(affected.length?'Replacing shared kits affects existing project sections.\n':'')+'\n'+info,'Write to FM1')))return;
- await task('Writing DRUM SAMPLER kits',async()=>{
+ await task('Writing HYBRID kits',async()=>{
   const link=device;
   try{await applyChanges(link.protocol,base,snapshot,validator.validate,{restoreCurrent,allowReferenced:!!affected.length,progress});
    const sampleCap=await link.protocol.sampleCapability();

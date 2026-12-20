@@ -80,6 +80,15 @@ static uint32_t ud_kind_count(uint32_t model){
 #define UD_LAYERS 2u
 #define UD_TRACKS 2u
 #define UD_PREVIEW_SOURCE 255u
+#if MASHINA_HYBRID
+#define HYBRID_TRACKS 6u
+#define HYBRID_ROOT 48u /* MIDI note 48 = C3 */
+#define HYBRID_LOCAL_SOURCE 254u
+/* Six logical chromatic instrument records in the first existing kit group.
+ * Keep on-flash geometry stable while developing the engine. No legacy
+ * group/pad trigger paths are used by HYBRID. */
+_Static_assert(HYBRID_TRACKS<=UD_PADS,"HYBRID track storage capacity");
+#endif
 #define UD_FADE_VOICES 4u
 #include "sampler_voice_mask.h"
 #define UD_FADE_BLOCKS 6u
@@ -103,6 +112,9 @@ typedef struct {
     uint16_t lfo_step;
     uint8_t active,started,pad,layer,velocity,fade,source,channel;
     uint8_t choke,track,hit_gain;
+#if MASHINA_HYBRID
+    uint8_t note,gate; /* capture the played note and gate mode at onset */
+#endif
     int16_t pitch16;
     uint16_t loudness,rendered; /* recent post-level signal, rendered block age */
 } ud_voice_t;
@@ -118,6 +130,10 @@ typedef struct {
     uint8_t limit, tight; /* physical voice ceiling and fade policy */
     uint16_t cost_limit; /* zero = count-only standalone test mode */
     uint8_t bank_on,bank_pick; /* global live state: 0 neutral, 1 A, 2 B */
+    #if MASHINA_HYBRID
+    uint8_t hybrid_selected; /* logical track 0..5 */
+    int8_t hybrid_octave;   /* local keyboard only */
+#endif
     uint8_t live_rx[UD_TRACKS]; /* CC88/89: 0=saved RX, 1/2=temporary channel */
     uint16_t alt_phase[UD_TRACKS];
     uint8_t pad_hit[UD_TRACKS][UD_PADS]; /* UI strike counters */
@@ -145,6 +161,14 @@ static void ud_init_group(ud_kit_t *kit,uint32_t group)
         ud_layer_init(&kit->pad[p].layer[0],UD_SMP_MODEL,p+group*UD_PADS);
         ud_layer_init(&kit->pad[p].layer[1],UD_SMP_MODEL,p+group*UD_PADS);
         kit->pad[p].layer[1].enabled=0;
+#if MASHINA_HYBRID
+        ud_pad_t *a=&kit->pad[p];
+        a->enabled=(group==0u&&p<HYBRID_TRACKS);
+        a->note=HYBRID_ROOT;
+        a->channel=a->enabled?(uint8_t)(p+1u):0u;
+        a->retrigger=1; /* HYBRID: gate on; 0 is one-shot */
+        a->layer[0].enabled=a->enabled;
+#endif
     }
 }
 static void ud_init(ud_machine_t *d)
@@ -170,7 +194,18 @@ static uint32_t ud_ratio(int32_t pitch16)
 {
     if(!pitch16)return 4096;
     uint32_t base=pitch_inc(60u*16u);
+#if MASHINA_HYBRID
+    /* Reduce signed interval to one octave before scaling. The original
+     * drum ratio clamped intervals to +/-60 semitones. */
+    int32_t octave=pitch16/192,rem=pitch16%192;
+    if(rem<0){rem+=192;octave--;}
+    uint64_t ratio=((uint64_t)pitch_inc(60u*16u+(uint32_t)rem)*4096u+base/2u)/base;
+    if(octave>=0){if(octave>18)return UINT32_MAX;ratio<<=(unsigned)octave;}
+    else {if(octave<-31)return 1u;ratio>>=(unsigned)(-octave);}
+    return ratio>UINT32_MAX?UINT32_MAX:ratio?(uint32_t)ratio:1u;
+#else
     return (uint32_t)(((uint64_t)pitch_inc((uint32_t)clamp(60*16+pitch16,0,120*16))*4096u+base/2u)/base);
+#endif
 }
 /* One independent oscillator per sounding layer. Phase is Q16 cycles;
  * FREE is anchored to the shared audio block clock; TRIG begins at onset.
@@ -214,6 +249,9 @@ static void ud_start(ud_voice_t *v)
 #define UD_ATTACK_BLOCKS ((FS*12u+1000u*CTL-1u)/(1000u*CTL))
 static uint32_t ud_rank(const ud_voice_t *v)
 {
+    #if MASHINA_HYBRID
+    if(v->fade)return 0u;
+#endif
     if(!v->started)return 2u;
     return v->rendered<UD_ATTACK_BLOCKS?1u:0u;
 }
@@ -240,7 +278,7 @@ static void ud_retire(ud_machine_t *d,uint32_t slot,int allow_fade)
         uint32_t i=0;
         if(allow_fade)for(;i<UD_FADE_VOICES;++i)if(!d->tail[i].active)break;
         if(allow_fade&&i<UD_FADE_VOICES){
-            d->tail[i]=*v;d->tail[i].fade=UD_FADE_BLOCKS;
+            d->tail[i]=*v;d->tail[i].fade=v->fade?v->fade:UD_FADE_BLOCKS;
         }else d->hard_steals++;
     }
     v->active=0;
@@ -398,17 +436,22 @@ static uint32_t ud_trigger_pad_ex(ud_machine_t *d,uint32_t track,uint32_t p,uint
      * if neither layer will actually sound. */
     d->alt_phase[track]^=(uint16_t)(1u<<p);
     if(!ud_alt_audible_mask(d,pad,velocity,row,mask))return 0;
-    if(d->multi)ud_reso_note[track]=pad->note+1u;
+    if(d->multi)ud_reso_note[track]=(uint8_t)clamp((int32_t)pad->note+pitch+1,1,128);
+#if !MASHINA_HYBRID
     if(pad->retrigger)for(uint32_t k=0;k<UD_VOICES;++k){
         ud_voice_t *old=&d->voice[k];
         if(old->active&&old->source!=UD_PREVIEW_SOURCE&&old->track==track&&old->pad==p)ud_retire(d,k,!d->tight);
     }
+#endif
         for(uint32_t j=0;j<UD_LAYERS;++j){
             const ud_layer_t *l=&pad->layer[j];
             if(!(mask&(1u<<j))||!l->alt[row]||!ud_layer_accepts(d,l,velocity))continue;
             uint32_t slot=ud_allocate(d,l,track);
             if(slot==UD_VOICES)continue;
             ud_voice_t *v=&d->voice[slot];memset(v,0,sizeof *v);
+            #if MASHINA_HYBRID
+            v->note=(uint8_t)clamp((int32_t)pad->note+pitch,0,127);v->gate=pad->retrigger;
+#endif
             v->cfg=*l;v->hit_gain=(uint8_t)(l->alt[row]*level/100u);ud_velocity_sound(&v->cfg,velocity);v->track=(uint8_t)track;v->pitch16=(l->pitch+pitch)*16;v->choke=pad->choke;v->age=++d->sequence;v->pad=(uint8_t)p;v->layer=(uint8_t)j;
             uint32_t vel=velocity;
             if(l->curve==DPERF_SOFT)vel=127-(127-vel)*(127-vel)/127;
@@ -448,12 +491,49 @@ static uint32_t ud_hit_track_pad(ud_machine_t *d,uint32_t track,uint32_t p,uint3
     if(pad->choke&&ud_alt_audible(d,pad,velocity,ud_alt_row(d,pad,track,p)))ud_choke(d,track,1u<<pad->choke);
     return ud_trigger_pad(d,track,p,velocity,0,0);
 }
+#if MASHINA_HYBRID
+static uint32_t ud_hybrid_hit(ud_machine_t *d,uint32_t track,uint32_t note,uint32_t velocity,uint32_t source,uint32_t channel)
+{
+    if(ud_smp_flash_busy||ud_live_muted||track>=HYBRID_TRACKS||
+       note>127u||!velocity||velocity>127u||channel>15u)return 0;
+    const ud_pad_t *p=&d->kit[0].pad[track];
+    if(!p->enabled||!ud_layer_accepts(d,&p->layer[0],velocity))return 0;
+    return ud_trigger_pad_ex(d,0,track,velocity,source,channel,1u,(int32_t)note-p->note,100u);
+}
+static void ud_hybrid_release(ud_machine_t *d,uint32_t note,uint32_t source,uint32_t channel)
+{
+    /* Releases are source-, channel- and pitch-specific. A chord on the
+     * same instrument must not be cut by releasing one key. */
+    for(uint32_t k=0;k<UD_VOICES;++k){
+        ud_voice_t *v=&d->voice[k];
+        if(!v->active||!v->gate||v->note!=note||v->source!=source||v->channel!=channel||v->fade)continue;
+        if(!v->started||!v->rendered)v->active=0;
+        else v->fade=UD_FADE_BLOCKS;
+    }
+}
+static uint32_t ud_hybrid_local_note(const ud_machine_t *d,uint32_t key)
+{return (uint32_t)clamp((int32_t)HYBRID_ROOT+(int32_t)key+12*d->hybrid_octave,0,127);}
+#endif
 static uint32_t ud_hit_pad(ud_machine_t *d,uint32_t p,uint32_t velocity)
-{return ud_hit_track_pad(d,d->multi?d->selected:0,p,velocity);}
+{
+#if MASHINA_HYBRID
+    if(p>=27u)return 0;
+    return ud_hybrid_hit(d,d->hybrid_selected,ud_hybrid_local_note(d,p),velocity,
+                         HYBRID_LOCAL_SOURCE,d->hybrid_selected);
+#else
+    return ud_hit_track_pad(d,d->multi?d->selected:0,p,velocity);
+#endif
+}
 static uint32_t ud_hit_from(ud_machine_t *d,uint32_t note,uint32_t velocity,uint32_t source,uint32_t channel)
 {
     uint32_t n=0;
     if(ud_smp_flash_busy||ud_live_muted||!velocity||velocity>127||note>127||channel>15)return 0;
+    #if MASHINA_HYBRID
+    for(uint32_t t=0;t<HYBRID_TRACKS;++t){
+        const ud_pad_t *p=&d->kit[0].pad[t];
+        if(!p->channel||p->channel==channel+1u)n+=ud_hybrid_hit(d,t,note,velocity,source,channel);
+    }
+#else
     for(uint32_t t=0;t<(d->multi?UD_TRACKS:1u);++t){
         uint32_t rx=ud_effective_rx(d,t);
         if(d->multi&&rx&&rx!=channel+1)continue;
@@ -467,6 +547,7 @@ static uint32_t ud_hit_from(ud_machine_t *d,uint32_t note,uint32_t velocity,uint
         ud_choke(d,t,groups);
         for(uint32_t p=0;p<UD_PADS;++p)if(match&(1u<<p))n+=ud_trigger_pad(d,t,p,velocity,source,channel);
     }
+#endif
     return n;
 }
 static uint32_t ud_hit(ud_machine_t *d,uint32_t note,uint32_t velocity){return ud_hit_from(d,note,velocity,0,0);}

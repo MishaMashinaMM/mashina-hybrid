@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {SAMPLE_HEADER_BYTES,SAMPLE_SLOTS,SAMPLE_RATES,emptySamples,stageSample,sampleBudget,encodeSampleBank,decodeSampleBank} from './drums-sample-core.mjs';
 import {downloadJSON} from './drums-library-mobile.mjs';
+import {BUILTIN_BANKS,loadBuiltinBank} from './drums-library-banks.mjs';
 const el=(tag,txt)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;return n;};
 const $=id=>document.getElementById(id);
 const bytes=n=>n.toLocaleString('en-US')+' B';
@@ -68,7 +69,7 @@ export function initSamples(bridge){
       button('Clear',()=>{slots=stageSample(slots,i,null);render();},!s);
       actions.append(row);tr.append(actions);Array.from(tr.cells).forEach((cell,j)=>cell.dataset.label=['Slot','Name','Rate','Duration','Size','Actions'][j]);rows.append(tr);
     }
-    for(const id of ['sample-add','sample-open','sample-save','sample-usb','sample-factory','sample-clear','sample-rate'])$(id).disabled=working||externalBusy;
+    for(const id of ['sample-add','sample-open','sample-save','sample-usb','sample-factory','sample-bank-select','sample-clear','sample-rate'])$(id).disabled=working||externalBusy;
     $('sample-usb').disabled=working||externalBusy||!b.fits;
     $('sample-read').disabled=working||externalBusy||!deviceCap;
     $('sample-write').disabled=working||externalBusy||!deviceCap?.writable||!b.fits;
@@ -111,10 +112,10 @@ export function initSamples(bridge){
     status('Copy BANK.SMP (or rename it, keeping .SMP) into MASHINA-HYBRID in the root of a FAT32 USB stick. This export does not change FM1.');
   }catch(e){status(e.message);}};
   $('sample-factory').onclick=()=>task(async()=>{
-    if(slots.some(Boolean)&&!confirm('Replace staged samples with the starter collection? Save your current collection first. FM1 is not changed until Write to FM1.'))return;
-    const response=await fetch('starter-samples.json',{cache:'no-cache'});if(!response.ok)throw Error('Starter collection unavailable: '+response.status);
-    const next=fromJSON(await response.json());if(!sampleBudget(next,capacity).fits)throw Error('Starter collection exceeds device capacity');
-    slots=next;status('Factory samples staged. Write to FM1 to restore the device.');
+    const id=$('sample-bank-select').value;
+    if(slots.some(Boolean)&&!confirm('Replace staged samples with '+BUILTIN_BANKS[id].label+'? Save your current collection first. FM1 is not changed until Write to FM1.'))return;
+    const next=await loadBuiltinBank(id,capacity);
+    slots=next;status(BUILTIN_BANKS[id].label+' samples staged. Preview them, Write to FM1, or export a USB bank.');
   });
   $('sample-clear').onclick=()=>{if(slots.some(Boolean)&&!confirm('Clear all staged samples?'))return;slots=emptySamples();render();status('Sample staging cleared.');};
   $('sample-read').onclick=async()=>{

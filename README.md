@@ -13,6 +13,10 @@ Imported from [mashina-sampler main at 1302585](https://github.com/MishaMashinaM
 - MIDI, CC macros, sample playback, DSP, emulator, installer and Web Library infrastructure.
 - Existing native and WASM tests and original licensing/provenance.
 
+## Ready-made Web Library sample banks
+
+The Samples tab has a bank picker for Factory (32 short sounds), Sustained test (first six slots have 4-second tones) and Instrument textures (32 new bass, key, pad and pluck samples). All are original signed PCM8 samples at 11.025 kHz, rooted at C3. Stage, audition and write directly over USB MIDI, or export an SMP bank. No firmware change or reflash is needed for these collections. [Bank details and loading instructions](docs/HYBRID-SAMPLE-BANKS.md).
+
 ## Development targets
 
 1. Six independent chromatic instrument tracks sharing 32 sample slots; configurable root note, MIDI channel, levels, gate, velocity range, FX sends and weighted polyphony. ADSR expansion and real-time measurements remain pending.

@@ -27,7 +27,7 @@ shutil.copytree(root/"build/emu",out/"emu")
 for obsolete in ("unified.html","unified-worklet.js"): (out/"emu"/obsolete).unlink(missing_ok=True)
 for name in ("felucca.wasm","starter-samples.bin","starter-samples.json"):
     assert (out/"emu"/name).read_bytes()==(out/"web-library"/name).read_bytes()
-for name in ("index.html","drum-sampler-backup.mjs","drums-library-protocol.mjs","drums-library-validator.mjs","drums-library-midi.mjs","drums-library-samples.mjs"):
+for name in ("index.html","drum-sampler-backup.mjs","drums-library-protocol.mjs","drums-library-validator.mjs","drums-library-midi.mjs","drums-library-samples.mjs","drums-library-banks.mjs","banks/SUSTAINED.SMP","banks/INSTRUMENTS.SMP"):
     assert (out/"web-library"/name).is_file(), name
 guide=(root/"docs/HYBRID-HARDWARE-TEST.md").read_text()
 (out/"HARDWARE-TEST.md").write_text(guide)

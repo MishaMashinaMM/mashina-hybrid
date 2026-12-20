@@ -19,7 +19,7 @@ First experimental FM1 hardware build — product ID **FM-1_921**, loader ota-FM
 ## Polyphony: report what you observe
 Use GLO > SYSTEM to read CPU %, POLY (active voices / physical ceiling), and weighted work / available budget. K1 changes load mode; start with the full-performance mode. The adaptive 60-voice pool is a ceiling, not a measured guarantee.
 
-Use the Web Library to load a long steady C3 sample (a few seconds at 11 or 22 kHz) into one slot. Assign that slot to the tracks in use, all on the same MIDI channel. Turn down levels to avoid clipping, turn off effects and EQ for the initial test. Play overlapping low/middle-register notes. Short factory sounds alone are not suitable for sustained-chord measurements.
+In Web Library > SAMPLES, select Sustained test and stage the bank, then Write to FM1. The first six slots contain four-second steady C3 sounds. Assign those sounds (or one common slot for a controlled test) to the tracks in use, all on the same MIDI channel. Turn down levels to avoid clipping, turn off effects and EQ for the initial test. Play overlapping low/middle-register notes. Short factory sounds alone are not suitable for sustained-chord measurements.
 
 | Active tracks on one channel | Held keys | Requested voices |
 | --- | --- | --- |

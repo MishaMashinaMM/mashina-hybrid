@@ -64,6 +64,19 @@ jobs:
           cp web/drums-library* web/drums-sample-core.mjs web/drum-sampler-backup.mjs build/hybrid-web-library/
           cp build/emu/starter-samples.json build/emu/starter-samples.bin build/emu/felucca.wasm build/hybrid-web-library/
           cp web/drums-library.html build/hybrid-web-library/index.html
+          python3 tools/gen_hybrid_library_banks.py build/hybrid-web-library/banks
+      - name: Verify ready-made banks and actual HYBRID sample transfers
+        run: |
+          node tests/hybrid_library_banks_test.mjs build/hybrid-web-library --wasm
+          mkdir -p build/hybrid-ready-sample-banks/MASHINA-HYBRID
+          cp build/hybrid-web-library/starter-samples.bin build/hybrid-ready-sample-banks/MASHINA-HYBRID/FACTORY.SMP
+          cp build/hybrid-web-library/banks/*.SMP build/hybrid-ready-sample-banks/MASHINA-HYBRID/
+          cp docs/HYBRID-SAMPLE-BANKS.md build/hybrid-ready-sample-banks/README.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hybrid-ready-sample-banks
+          path: build/hybrid-ready-sample-banks/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: hybrid-test1-emulator

@@ -128,12 +128,22 @@ assert.equal(e.web_hybrid_keyboard_mode(),1);
 assert.equal(e.web_hybrid_keyboard_targets(),63);
 e.web_keys(1);e.web_render(128);
 for(let t=0;t<6;t++)assert.equal(e.web_ud_track_busy(t),1,'ALL first key');
-e.web_keys(1|8);e.web_render(128);
-for(let t=0;t<6;t++)assert.equal(e.web_ud_track_busy(t),2,'ALL chord');
-e.web_keys(8);e.web_render(1024);
-for(let t=0;t<6;t++)assert.equal(e.web_ud_track_busy(t),1,'release one layered key');
 e.web_keys(0);e.web_render(1024);
 assert.equal(e.web_ud_device_busy(),0);
+// The emulator runs the single-core admission path (8 voices); the host
+// renderer test exercises 12+ voices. Keep the panel chord below its cap.
+for(let t=3;t<6;t++)assert.equal(e.web_ud_track_set(0,t,0,11,0),0);
+assert.equal(e.web_hybrid_keyboard_targets(),7);
+e.web_keys(1);e.web_render(128);
+e.web_keys(1|8);e.web_render(128);
+assert.equal(e.web_ud_device_busy(),6);
+for(let t=0;t<6;t++)assert.equal(e.web_ud_track_busy(t),t<3?2:0,'ALL chord');
+e.web_keys(8);e.web_render(1024);
+for(let t=0;t<6;t++)assert.equal(e.web_ud_track_busy(t),t<3?1:0,'release one layered key');
+e.web_keys(0);e.web_render(1024);
+assert.equal(e.web_ud_device_busy(),0);
+for(let t=3;t<6;t++)assert.equal(e.web_ud_track_set(0,t,0,11,1),0);
+assert.equal(e.web_hybrid_keyboard_targets(),63);
 // External routing unchanged even in ALL mode.
 e.web_ud_device_midi(1,0x92,48,100);e.web_render(128);
 assert.equal(e.web_ud_device_busy(),1);assert.equal(e.web_ud_track_busy(2),1);

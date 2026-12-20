@@ -6,8 +6,8 @@
 #ifndef SAMPLER_KIT_CODEC_H
 #define SAMPLER_KIT_CODEC_H
 #if defined(MASHINA_HYBRID) && MASHINA_HYBRID
-#define UD_GROUP_MAGIC "HYG1"
-#define UD_KIT_MAGIC "HYK1"
+#define UD_GROUP_MAGIC "HYG2"
+#define UD_KIT_MAGIC "HYK2"
 #else
 #define UD_GROUP_MAGIC "UDG1"
 #define UD_KIT_MAGIC "UDK8"
@@ -29,8 +29,13 @@ static void ud_put32(uint8_t *p,uint32_t n){for(uint32_t i=0;i<4;++i)p[i]=(uint8
 static int ud_layer_valid(const ud_layer_t *l){
     if(l->enabled>1||l->model!=UD_SMP_MODEL||l->kind>=32u||l->level>127||l->pan<-64||l->pan>64||l->pitch<-24||l->pitch>24||
        l->delay>100||l->curve>3||l->vmin<1||l->vmax>127||l->vmin>l->vmax||
-       l->vsound||l->lfo_dest||l->lfo_shape||l->lfo_rate||l->lfo_depth||l->banks>7||
+       l->vsound||l->banks>7||
        l->human_mode>9||l->human_depth<1||l->human_depth>100||l->alt[0]>100||l->alt[1]>100)return 0;
+#if MASHINA_HYBRID
+    if(!hy_valid(&l->hy)||l->lfo_dest>7||l->lfo_shape>9||l->lfo_rate>63||l->lfo_depth>127)return 0;
+#else
+    if(l->lfo_dest||l->lfo_shape||l->lfo_rate||l->lfo_depth)return 0;
+#endif
     for(uint32_t i=0;i<4;++i)if(l->fx[i]>100)return 0;
     return 1;
 }
@@ -46,14 +51,40 @@ static int ud_layer_unpack_sampler(ud_layer_t *l,const uint8_t *w){
     l->pan=(int8_t)((int32_t)w[2]-64);l->pitch=(int8_t)((int32_t)w[3]-24);l->delay=w[4];
     l->curve=w[5]&3u;l->banks=(w[5]>>2)&7u;l->vmin=w[6];l->vmax=w[7];
     memcpy(l->fx,w+8,4);l->human_mode=w[12];l->human_depth=w[13];l->alt[0]=w[14];l->alt[1]=w[15];
+#if MASHINA_HYBRID
+    l->hy=hy_defaults();
+#endif
     return ud_layer_valid(l);
 }
+#if MASHINA_HYBRID
+static void hy_pack(const ud_layer_t *l,uint8_t *w){
+    const hy_params_t *p=&l->hy;
+    w[0]=p->engine|(p->play<<2)|(p->mod_source<<4)|(p->mod_mode<<7);w[1]=p->start;w[2]=p->end;w[3]=p->time;w[4]=p->grain;w[5]=p->spray;
+    w[6]=p->attack;w[7]=p->decay;w[8]=p->sustain;w[9]=p->release;
+    w[10]=p->filter|(p->mod_amount<<2);w[11]=p->cutoff;w[12]=(uint8_t)(p->filter_env+63);
+    w[13]=l->lfo_dest|(l->lfo_shape<<3);w[14]=l->lfo_rate;w[15]=l->lfo_depth;
+}
+static int hy_unpack(ud_layer_t *l,const uint8_t *w){
+    if(w[12]>126||(w[13]&0x80))return 0;
+    l->hy=(hy_params_t){.engine=w[0]&3,.play=(w[0]>>2)&3,.start=w[1],.end=w[2],.time=w[3],
+        .grain=w[4],.spray=w[5],.attack=w[6],.decay=w[7],.sustain=w[8],.release=w[9],
+        .filter=w[10]&3,.cutoff=w[11],.filter_env=(int8_t)((int32_t)w[12]-63),
+        .mod_source=(w[0]>>4)&7,.mod_mode=w[0]>>7,.mod_amount=w[10]>>2};
+    l->lfo_dest=w[13]&7;l->lfo_shape=w[13]>>3;l->lfo_rate=w[14];l->lfo_depth=w[15];
+    return ud_layer_valid(l);
+}
+#endif
 static void ud_group_pack(const ud_kit_t *kit,uint8_t *out){
     memset(out,0,UD_GROUP_WIRE);memcpy(out,UD_GROUP_MAGIC,4);ud_put32(out+4,UD_GROUP_PAYLOAD);
     for(uint32_t i=0;i<UD_PADS;++i){
         const ud_pad_t *p=&kit->pad[i];uint8_t *w=out+12+i*UD_GROUP_PAD_WIRE;
         w[0]=p->note|(p->enabled<<7);w[1]=p->channel|(p->choke<<5);w[2]=p->retrigger;
-        ud_layer_pack_sampler(&p->layer[0],w+3);ud_layer_pack_sampler(&p->layer[1],w+19);
+        ud_layer_pack_sampler(&p->layer[0],w+3);
+#if MASHINA_HYBRID
+        hy_pack(&p->layer[0],w+19);
+#else
+        ud_layer_pack_sampler(&p->layer[1],w+19);
+#endif
     }
     ud_put32(out+8,ud_crc(out+12,UD_GROUP_PAYLOAD));
 }
@@ -61,7 +92,13 @@ static int ud_group_unpack_pad(ud_pad_t *p,const uint8_t *w){
     memset(p,0,sizeof *p);
     p->note=w[0]&127u;p->enabled=w[0]>>7;p->channel=w[1]&31u;p->choke=w[1]>>5;p->retrigger=w[2];
     if(p->channel>16u||p->retrigger>1u)return 0;
+#if MASHINA_HYBRID
+    if(!ud_layer_unpack_sampler(&p->layer[0],w+3)||!hy_unpack(&p->layer[0],w+19))return 0;
+    p->layer[1]=p->layer[0];p->layer[1].enabled=0;
+    return 1;
+#else
     return ud_layer_unpack_sampler(&p->layer[0],w+3)&&ud_layer_unpack_sampler(&p->layer[1],w+19);
+#endif
 }
 static int ud_group_validate(const uint8_t *in,uint32_t n){
     if(n!=UD_GROUP_WIRE||memcmp(in,UD_GROUP_MAGIC,4)||ud_le32(in+4)!=UD_GROUP_PAYLOAD||ud_le32(in+8)!=ud_crc(in+12,UD_GROUP_PAYLOAD))return 0;

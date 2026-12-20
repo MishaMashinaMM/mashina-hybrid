@@ -5,7 +5,7 @@
  * individual committed records or an empty sample bank: not globally atomic.
  */
 #if MASHINA_HYBRID
-#define MSB_MAGIC "HSB1"
+#define MSB_MAGIC "HSB2"
 #else
 #define MSB_MAGIC "MSB1"
 #endif

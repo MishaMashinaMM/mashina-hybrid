@@ -14,8 +14,8 @@ $('ack').onchange=label;label();status('Verifying package…');
 try{
  const manifestResponse=await fetch('./firmware/manifest.json',{cache:'no-store'});if(!manifestResponse.ok)throw Error('Manifest download failed');
  const meta=await manifestResponse.json();
- manifest=meta;$('release-stamp').textContent='v0.1-test1 · MASHINA HYBRID · BUILD '+String(meta.commit).slice(0,7);
- if(meta.version!=='v0.1-test1'||meta.product!=='FM-1_921'||meta.file!=='mashina-hybrid-0.1-test1.fwsc')throw Error('Unexpected manifest');
+ manifest=meta;$('release-stamp').textContent='v0.2-test1 · MASHINA HYBRID · BUILD '+String(meta.commit).slice(0,7);
+ if(meta.version!=='v0.2-test1'||meta.product!=='FM-1_922'||meta.file!=='mashina-hybrid-0.2-test1.fwsc')throw Error('Unexpected manifest');
  const resp=await fetch('./firmware/'+meta.file,{cache:'no-store'});if(!resp.ok)throw Error('Package download failed');
  const raw=new Uint8Array(await resp.arrayBuffer());
  if(await sha256hex(raw)!==meta.sha256||productOf(raw)!==meta.product)throw Error('Package integrity or identity check failed');
@@ -31,7 +31,7 @@ $('install').onclick=async()=>{
  busy=true;label();$('ack').disabled=true;$('bar').removeAttribute('value');
  try{
   const access=await navigator.requestMIDIAccess({sysex:true});
-  const up=new Updater(access,log,{refresh:()=>navigator.requestMIDIAccess({sysex:true}),expectedLoader:'ota-FM-1_921'});
+  const up=new Updater(access,log,{refresh:()=>navigator.requestMIDIAccess({sysex:true}),expectedLoader:'ota-FM-1_922'});
   const writeProgress=makeWriteProgress(verified.flashOffset,verified.flashSize,verified.appBase);
   const step=(key,n='',addr,len)=>{
    if(key==='write'){
@@ -44,7 +44,7 @@ $('install').onclick=async()=>{
    }
   };
   const ota=await up.find(id=>id.model==='ota-FM-1');
-  if(ota){ota.link.close();if(ota.id.text!=='ota-FM-1_921')throw Error('FM1 is running another firmware’s update loader. Finish that interrupted installation with its original package before installing HYBRID.');if(!(await up.resume(verified.image,step,verified.product)))throw Error('Resume stopped');}
+  if(ota){ota.link.close();if(ota.id.text!=='ota-FM-1_922')throw Error('FM1 is running another firmware’s update loader. Finish that interrupted installation with its original package before installing HYBRID.');if(!(await up.resume(verified.image,step,verified.product)))throw Error('Resume stopped');}
   else await up.install(verified.image,verified.product,step);
   $('bar').value=100;status('Installation complete. Verify boot and sound on FM1.');log('Verified device identity: '+verified.product);
  }catch(e){status(String(e));log(String(e)+'\nResume only with this exact firmware package.');}

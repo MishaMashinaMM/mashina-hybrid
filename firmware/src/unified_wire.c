@@ -93,7 +93,7 @@ static uint32_t udw_reply(const uint8_t *a,uint32_t n,uint8_t *out,uint32_t now,
     if(op==UDW_CAP&&n==1){
         out[1]=UDL_OK;
 #if MASHINA_HYBRID
-        out[2]='H';out[3]='Y';out[4]=8;
+        out[2]='H';out[3]='Y';out[4]=9;
 #else
         out[2]='D';out[3]='R';out[4]=7;
 #endif

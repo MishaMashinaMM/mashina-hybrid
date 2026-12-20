@@ -121,13 +121,16 @@ int main(void){
     assert(ud_hit_pad(&ud_device,27,100)==0);
     ud_panic(&ud_device);
     /* Distinct portable kit identity and exact restoration. */
+    const int fields[][2]={{16,2},{17,3},{18,12},{19,86},{20,180},{21,35},{22,80},{24,8},{25,12},{26,99},{27,17},{28,2},{29,71},{30,-32},{31,3},{32,1},{33,41},{49,2},{50,6},{51,16},{52,55}};
+    for(unsigned i=0;i<sizeof fields/sizeof *fields;i++)assert(!ud_set_track(&ud_device,0,5,0,fields[i][0],fields[i][1]));
     uint8_t wire[UD_KIT_WIRE];
     ud_kit_save(&ud_device,wire);
-    assert(!memcmp(wire,"HYK1",4)&&!memcmp(wire+12,"HYG1",4));
+    assert(!memcmp(wire,"HYK2",4)&&!memcmp(wire+12,"HYG2",4));
     ud_init(&ud_device);ud_enable_tracks(&ud_device);
     assert(!ud_kit_load(&ud_device,wire,sizeof wire));
     assert(ud_device.kit[0].pad[5].note==60&&ud_device.kit[0].pad[5].channel==16);
     assert(ud_device.kit[0].pad[5].layer[0].kind==31&&!ud_device.kit[0].pad[5].retrigger);
+    for(unsigned i=0;i<sizeof fields/sizeof *fields;i++)assert(ud_get_track(&ud_device,0,5,0,fields[i][0])==fields[i][1]);
     memcpy(wire,"UDK8",4);
     assert(ud_kit_load(&ud_device,wire,sizeof wire)!=0);
     assert(ud_device.kit[0].pad[5].channel==16);

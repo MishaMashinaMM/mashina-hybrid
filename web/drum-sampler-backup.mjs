@@ -5,24 +5,24 @@ const FORMAT='MASHINA-HYBRID-COMPLETE', CAP=490496;
 const normalize=(data,capacity)=>encodeSampleBank(decodeSampleBank(data,capacity),capacity);
 const same=(a,b)=>equal(a.current,b.current)&&a.kits.every((d,i)=>equal(d,b.kits[i]));
 export function fullJSON(kits,samples){
- return {format:FORMAT,version:1,kits:backupJSON(kits),samples:{crc32:crc32(samples).toString(16).padStart(8,'0'),hex:Array.from(samples,b=>b.toString(16).padStart(2,'0')).join('')}};
+ return {format:FORMAT,version:2,kits:backupJSON(kits),samples:{crc32:crc32(samples).toString(16).padStart(8,'0'),hex:Array.from(samples,b=>b.toString(16).padStart(2,'0')).join('')}};
 }
 export function importFull(j,validate,capacity=CAP){
- if(j?.format!==FORMAT||j.version!==1)throw Error('Not a complete HYBRID backup');
+ if(j?.format!==FORMAT||j.version!==2)throw Error('Not a complete HYBRID backup');
  const k=importBackup(j.kits,validate),s=j.samples;
  if(typeof s?.hex!=='string'||s.hex.length<2*SAMPLE_HEADER_BYTES||s.hex.length>2*(SAMPLE_HEADER_BYTES+capacity)||s.hex.length%2||!/^[0-9a-f]+$/i.test(s.hex)||typeof s.crc32!=='string'||!/^[0-9a-f]{8}$/i.test(s.crc32))throw Error('Invalid backup sample data');
  const raw=Uint8Array.from(s.hex.match(/../g),x=>parseInt(x,16));
  if(crc32(raw)!==parseInt(s.crc32,16))throw Error('Backup sample checksum mismatch');
  return {kits:k,samples:normalize(raw,capacity)};
 }
-// HSB1 has a bounded binary header and the exact portable wire records.
+// HSB2 has a bounded binary header and the exact portable wire records.
  // No raw flash sectors, system settings or device-specific credentials.
 export const MSB_HEADER=72,MSB_SAMPLE_OFF=MSB_HEADER+SIZE[KIND.CURRENT]+KIT_COUNT*SIZE[KIND.KIT];
 export function encodeMSB(complete,validate,capacity=CAP){
  const k=validateSnapshot(complete.kits,validate),samples=normalize(complete.samples,capacity);
  if(currentRefs(k.current).some(id=>k.kits[id]?.[0]!==1))throw Error('Current performance references an empty kit');
  const data=new Uint8Array(MSB_SAMPLE_OFF+samples.length),d=new DataView(data.buffer);
- data.set([72,83,66,49]); // HSB1
+ data.set([72,83,66,50]); // HSB2
  const put=(p,v)=>d.setUint32(p,v,true);
  [1,SIZE[KIND.CURRENT],SIZE[KIND.KIT],KIT_COUNT,samples.length,crc32(k.current)].forEach((v,i)=>put(4+i*4,v));
  let pos=MSB_HEADER;data.set(k.current,pos);pos+=k.current.length;

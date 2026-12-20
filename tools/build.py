@@ -464,7 +464,7 @@ def drum_sampler_device_test(sdk=None, *, hybrid=False):
     """Build an explicitly selected destructive-only device test package."""
     global PRODUCT, VERSION
     mode = "HYBRID" if hybrid else "DRUM SAMPLER"
-    PRODUCT, VERSION = ("FM-1_921", "v0.1-test1") if hybrid else ("FM-1_920", "v0.1")
+    PRODUCT, VERSION = ("FM-1_922", "v0.2-test1") if hybrid else ("FM-1_920", "v0.1")
     flags = {
         "MASHINA_HYBRID": "1" if hybrid else "0",
         "FELUCCA_UNIFIED_DRUMS": "1", "UD_CLASSIC": "1",
@@ -486,7 +486,7 @@ def drum_sampler_device_test(sdk=None, *, hybrid=False):
         if hashlib.sha256(fm1pkg_make.sdk_file(rel)).hexdigest() != sha:
             raise SystemExit(f"{mode}: pinned SDK checksum mismatch: {rel}")
     OUT.mkdir(parents=True, exist_ok=True)
-    dest = OUT / ("mashina-hybrid-0.1-test1.fwsc" if hybrid else "mashina-drum-sampler-0.1.fwsc")
+    dest = OUT / ("mashina-hybrid-0.2-test1.fwsc" if hybrid else "mashina-drum-sampler-0.1.fwsc")
     dest.unlink(missing_ok=True)
     subprocess.run(["sh", str(SRC / "tools" / "fetch_ble_experiment.sh")], check=True)
     with ThreadPoolExecutor(2) as ex:

@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #ifndef SAMPLER_KIT_TYPES_H
 #define SAMPLER_KIT_TYPES_H
+#if MASHINA_HYBRID
+#include "hybrid_params.h"
+#endif
 typedef struct {
     uint8_t enabled,model,kind,level;
     int8_t pan,pitch; /* -64..64, -24..24 semitones */
@@ -11,6 +14,9 @@ typedef struct {
     uint8_t lfo_dest,lfo_shape,lfo_rate,lfo_depth;
     uint8_t banks; /* bit 0 MODE; bit 1 BANK A; bit 2 BANK B */
     uint8_t human_mode,human_depth,alt[2]; /* on bit, target bits; depth and hit gains */
+#if MASHINA_HYBRID
+    hy_params_t hy;
+#endif
 } ud_layer_t;
 typedef struct {
     uint8_t note,enabled,channel,choke; /* channel 0=omni, 1..16; choke 0=off, 1..7 */

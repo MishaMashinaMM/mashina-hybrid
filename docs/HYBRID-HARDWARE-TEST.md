@@ -1,5 +1,5 @@
-# MASHINA HYBRID v0.1-test1
-First experimental FM1 hardware build — product ID **FM-1_921**, loader ota-FM-1_921.
+# MASHINA HYBRID v0.2-test1
+Expanded DSP hardware-test build — product ID **FM-1_922**, loader ota-FM-1_922.
 
 ## Install
 - Before flashing, export a complete backup with the Web Library for the firmware currently on the FM1. Keep that backup and a known-good recovery package. HYBRID does not import old firmware backups.
@@ -11,10 +11,22 @@ First experimental FM1 hardware build — product ID **FM-1_921**, loader ota-FM
 
 ## Initial smoke test
 1. Verify the MASHINA HYBRID turquoise splash and USB MIDI port name. Play the panel keys; the default tracks use six of the 32 original pitched C3 samples.
-2. Use SEL/PRESET to select each track, and OCT−/OCT+ to change the local keyboard octave. Check the chromatic interval. Long-pressing a note cannot extend a finite sample.
-3. Test MIDI channels 1–6 independently. On the ENV track page assign the same MIDI channel to several tracks, then play chords. Use ENV repeatedly to navigate track/mix/velocity/performance pages. LFO opens the six-track overview. SEQ browses samples; PLAY auditions.
+2. Use SEL/PRESET to select each track, and OCT−/OCT+ to change the local keyboard octave. Check the chromatic interval. In forward/reverse mode a finite sample ends naturally; gated loop modes continue while a key is held.
+3. Test MIDI channels 1–6 independently. On the ENV track page assign the same MIDI channel to several tracks, then play chords. Use ENV repeatedly to navigate track/mix/velocity/performance pages. LFO opens the six-track overview; press LFO again for the selected instrument’s LFO controls. SEQ browses samples; PLAY auditions.
 4. Test GATED (key release ends a voice) and ONE SHOT (key release does not end a voice) on the track page. Test two notes held, then release just one. Change sample slot and ROOT; verify the expected pitch.
 5. Test SAVE ALL and reboot. Confirm that the selected instrument setup and samples are still present.
+
+## Editing sounds while playing
+Press EDIT repeatedly (or turn SELECT) to navigate the five pages. PRESET selects a track without leaving the page.
+- **Playback:** CLASSIC changes both pitch and length. STRETCH uses overlapping grains with independent pitch and transport. GRANULAR adds controllable grain scatter. Choose forward, reverse, loop or reverse loop, and crop using START/END.
+- **Time/grain:** TIME 25–200% controls the duration relative to the cropped sample in STRETCH/GRANULAR. GRAIN 10–100 ms adjusts the window; SCATTER changes the random grain position in GRANULAR. Loop modes require GATED; otherwise they play once.
+- **Envelope:** attack, decay and release in 10 ms steps; sustain in percent. Release 0 retains the short anti-click fade. Natural sample ends still end notes.
+- **Filter:** off, low-pass or high-pass; cutoff and bipolar envelope amount. It is a smooth one-pole filter, not a resonant filter.
+- **Cross mod:** select another track as a sample oscillator, AM (amplitude modulation) or RM (ring modulation), and depth. The selected source track contributes its assigned sample, crop, direction, root and pitch. It does not need to receive a note separately. The modulator loops over the cropped sample and is independent of the source track’s level/effects. This is audio-rate sample-on-sample synthesis, not a live post-FX cross-track audio bus.
+- **LFO:** press LFO a second time to edit destination, wave/mode, rate and depth. Pitch modulation changes pitch without changing the transport in STRETCH/GRANULAR. Other destinations include level, pan, tone and effect sends.
+These settings, including learned CC macros, are stored with performance/USER setups and included in the new complete backup. Changes affect new notes. Select sustained or textured banks for interesting results.
+
+Try a normal musical workflow: assign a few instruments, create a layered patch, play a chord, change engine and grain settings, try gated looping, adjust the envelope and filter, assign an LFO and save. Compare the same note at C2, C3 and C4 using CLASSIC then STRETCH and GRANULAR.
 
 ## Polyphony: report what you observe
 Use GLO > SYSTEM to read CPU %, POLY (active voices / physical ceiling), and weighted work / available budget. K1 changes load mode; start with the full-performance mode. The adaptive 60-voice pool is a ceiling, not a measured guarantee.
@@ -38,4 +50,4 @@ Repeat each group several times, pause if there is crackling or persistent noise
 5. When complete, reboot manually to confirm persistence.
 
 ## Known scope
-Classic variable-rate sample playback only. Pitch and duration are coupled. No granular playback, independent stretch, cross-synthesis or resampling in this build. Six logical tracks use the existing reserved sampler record geometry. Report the installer log and test observations before moving to the next DSP stage.
+The stretch/granular algorithm is lightweight overlapping grains, not a phase vocoder; pitch-shifting and time stretching can produce audible grain artifacts, especially on transient material. Advanced modes have higher provisional weighted cost. Live post-FX cross-track audio routing, FM and recording/resampling are not yet implemented. Stage 3 changes the kit and backup format (HYG2/HYK2/HSB2, HY/9), while SMP4 sample banks remain compatible. Hardware stability and actual polyphony need FM1 testing.

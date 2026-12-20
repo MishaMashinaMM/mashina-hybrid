@@ -50,14 +50,16 @@ console.log('PASS: firmware MIDI queue, six independent channels, polyphonic not
 assert.equal(e.web_ud_track_set(0,5,0,0,60),0);
 assert.equal(e.web_ud_track_set(0,5,0,45,16),0);
 assert.equal(e.web_ud_track_set(0,5,0,3,31),0);
+const advanced=[[16,2],[17,3],[18,10],[19,80],[20,150],[21,50],[22,60],[24,4],[25,8],[26,85],[27,12],[28,1],[29,55],[30,-20],[31,4],[32,1],[33,55],[49,2],[50,6],[51,12],[52,42]];
+for(const [f,v] of advanced)assert.equal(e.web_ud_track_set(0,5,0,f,v),0);
 const before=await captureComplete(p,validate);
 assert.deepEqual(currentRefs(before.kits.current),[0]);
-assert.equal(String.fromCharCode(...before.kits.current.slice(0,4)),'HYG1');
-assert.equal(String.fromCharCode(...before.kits.kits[0].slice(20,24)),'HYK1');
+assert.equal(String.fromCharCode(...before.kits.current.slice(0,4)),'HYG2');
+assert.equal(String.fromCharCode(...before.kits.kits[0].slice(20,24)),'HYK2');
 const usb=importFull(fullJSON(before.kits,before.samples),validate);
 usb.samples=encodeSampleBank(stageSample(slots,31,{name:'USER WAVE',rate:11025,pcm:Int8Array.from([0,100,-100,0])}),CAP);
 const msb=encodeMSB(usb,validate);
-assert.equal(String.fromCharCode(...msb.slice(0,4)),'HSB1');
+assert.equal(String.fromCharCode(...msb.slice(0,4)),'HSB2');
 // Restore directly through the firmware's USB backup file transaction.
 ({e,nor,p,validate}=await boot());
 const untouched=nor.slice();
@@ -72,6 +74,7 @@ assert.deepEqual(nor,untouched,'bad backups must not write flash');
 assert.equal(restore(msb),0);
 assert.equal(e.web_hybrid_root(5),60);assert.equal(e.web_hybrid_rx(5),16);
 assert.equal(e.web_ud_track_get(0,5,0,3),31);assert.equal(e.web_ud_smp_length(31),4);
+for(const [f,v] of advanced)assert.equal(e.web_ud_track_get(0,5,0,f),v);
 const live=await captureComplete(p,validate);assert.deepEqual(live.kits,usb.kits);assert.deepEqual(live.samples,usb.samples);
 const image=nor.slice();({e,nor,p,validate}=await boot(image));
 const persisted=await captureComplete(p,validate);assert.deepEqual(persisted.kits,usb.kits);assert.deepEqual(persisted.samples,usb.samples);

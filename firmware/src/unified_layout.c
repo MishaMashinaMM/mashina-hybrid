@@ -10,7 +10,7 @@
 /* Marker validates the current storage layout on normal boot only.
  * Every destructive installation erases it before the application starts. */
 #if MASHINA_HYBRID
-#define UDLM_COMPAT 15u /* distinct HYBRID layout identity, same safe sector map */
+#define UDLM_COMPAT 16u /* distinct HYBRID layout identity, same safe sector map */
 #else
 #define UDLM_COMPAT 14u
 #endif

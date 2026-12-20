@@ -64,7 +64,7 @@ if [ "${MASHINA_HYBRID:-0}" = 1 ]; then
     PRODUCT_NAME="MASHINA HYBRID"
     PRODUCT_REPO=mashina-hybrid
     PRODUCT_TAGLINE="CHROMATIC SAMPLE INSTRUMENT"
-    EMU_STORE_SUFFIX="-mashina-hybrid-dev1"
+    EMU_STORE_SUFFIX="-mashina-hybrid-dev2"
 fi
 sed -e "s/@SEL_LABEL@/$SEL_LABEL/g" -e "s/@VERSION@/$VERSION/g" -e "s/@PREVIEW@/$PREVIEW/g" -e "s/@LIBRARY_SLOTS@/$LIBRARY_SLOTS/g" \
     -e 's#../mashina-nav.css#./mashina-nav.css#g' \

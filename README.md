@@ -2,7 +2,7 @@
 
 Development repository for a polyphonic, chromatically playable sample-based synthesizer for the M-VAVE FM1.
 
-**Status: Stage 1 development branch — not an installable HYBRID firmware.** The opt-in engine now has six chromatic tracks, a turquoise UI, a 32-sample C3 starter and an independent portable backup identity. The inherited SAMPLER installer must not be flashed as HYBRID. See [Stage 1 development notes](docs/HYBRID-STAGE1.md).
+**Status: Stage 2 hardware-test branch.** The opt-in HYBRID engine has six chromatic tracks, a turquoise UI, a 32-sample C3 starter, an independent portable backup identity, and a destructive-only test installer (FM-1_921). Hardware performance and USB backup restoration remain to be verified on a physical FM1. See [hardware test instructions](docs/HYBRID-HARDWARE-TEST.md) and [Stage 1 development notes](docs/HYBRID-STAGE1.md).
 
 ## Foundation
 
@@ -23,6 +23,6 @@ Imported from [mashina-sampler main at 1302585](https://github.com/MishaMashinaM
 
 USB complete backup/restore is part of Stage 1, including sample data, instrument configurations, modulation routing when implemented, current performance, CC macros and explicitly defined global settings. The inherited SAMPLER MSB currently excludes global settings and Bluetooth pairings. HYBRID should use its own validated storage/backup identity. Destructive clean installation only; preserve flash protection and do not add legacy migration.
 
-Production firmware identity, data formats, UI and public distribution must be adapted and tested before any HYBRID package is published. The original SAMPLER CI is kept as reference and is not active in this repository.
+Stage 2 builds an isolated installer, emulator and Web Library in Actions artifacts; no public Pages deployment or stable release until physical hardware confirmation. The original SAMPLER CI is kept as a reference.
 
 [Original SAMPLER README](docs/SAMPLER-BASELINE-README.md) · [Original CI](docs/SAMPLER-BASELINE-CI.yml) · [License](LICENSE) · [Licensing and attribution](LICENSING.md)

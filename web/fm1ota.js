@@ -144,6 +144,7 @@ export class Updater {
   /* opts.times: UPDATE_TIMES overrides; opts.refresh: async () => a fresh MIDIAccess (some systems list a port that
    * appears later, the update loader's, only in a new one) */
   constructor(access, log, opts = {}) {
+    this.expectedLoader = opts.expectedLoader || null;
     this.access = access;
     this.log = log || (() => {});
     this.t = { ...UPDATE_TIMES, ...(opts.times || {}) };
@@ -288,6 +289,10 @@ export class Updater {
 
   // step 2 with the loader found by find()/waitFor()
   async write(ota, image, step) {
+    if (this.expectedLoader && ota.id.text !== this.expectedLoader) {
+      ota.link.close();
+      throw fail("mismatch", "Wrong update loader: use the original interrupted firmware package.", ota.id.text);
+    }
     this.log(`loader: ${ota.id.text} on ${ota.name}`);
     ota.link.send(UPGRADE);
     await sleep(this.t.settle2);

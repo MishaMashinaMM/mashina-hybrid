@@ -104,11 +104,11 @@ export function initSamples(bridge){
       slots=next;status((binary?'SMP bank loaded: '+file.name:'Collection loaded')+'. No device changes.');
     });
   };
-  $('sample-save').onclick=()=>{try{const j=toJSON(slots);downloadJSON(j,'mashina-drum-sampler-samples.json');status('Sample collection download requested.');}catch(e){status(e.message);}};
+  $('sample-save').onclick=()=>{try{const j=toJSON(slots);downloadJSON(j,'mashina-hybrid-samples.json');status('Sample collection download requested.');}catch(e){status(e.message);}};
   $('sample-usb').onclick=()=>{try{
     const data=encodeSampleBank(slots,capacity);
     const url=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'})),a=el('a');a.href=url;a.download='BANK.SMP';a.hidden=true;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-    status('Copy BANK.SMP (or rename it, keeping .SMP) into MASHINA-DRUM-SAMPLER in the root of a FAT32 USB stick. This export does not change FM1.');
+    status('Copy BANK.SMP (or rename it, keeping .SMP) into MASHINA-HYBRID in the root of a FAT32 USB stick. This export does not change FM1.');
   }catch(e){status(e.message);}};
   $('sample-factory').onclick=()=>task(async()=>{
     if(slots.some(Boolean)&&!confirm('Replace staged samples with the starter collection? Save your current collection first. FM1 is not changed until Write to FM1.'))return;

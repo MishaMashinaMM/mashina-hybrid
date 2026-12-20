@@ -159,7 +159,7 @@ def ldr_wrap(image):
 def build_loader():
     LDR.mkdir(parents=True, exist_ok=True)
     src = FW / "loader"
-    flags = [*CFLAGS, "-Ifirmware/hal", "-Ifirmware/src"]
+    flags = [*CFLAGS, "-Ifirmware/hal", "-Ifirmware/src", '-DFELUCCA_ID="ota-'+PRODUCT+'"', "-DMASHINA_HYBRID="+os.environ.get("MASHINA_HYBRID","0")]
     tc_all(("cc", "-c", src / "crt0_ldr.S", "-o", LDR / "crt0_ldr.o"),
            ("cc", *flags, "-c", src / "loader.c", "-o", LDR / "loader.o"))
     elf = LDR / "loader.elf"
@@ -460,13 +460,13 @@ def mmio_check():
     return errors
 
 
-def drum_sampler_device_test(sdk=None):
-    """Build the destructive-only DRUM SAMPLER hardware test package."""
+def drum_sampler_device_test(sdk=None, *, hybrid=False):
+    """Build an explicitly selected destructive-only device test package."""
     global PRODUCT, VERSION
-    if os.environ.get("MASHINA_HYBRID") == "1":
-        raise SystemExit("HYBRID development build: use app-only audit, not the SAMPLER installer")
-    PRODUCT, VERSION = "FM-1_920", "v0.1"
+    mode = "HYBRID" if hybrid else "DRUM SAMPLER"
+    PRODUCT, VERSION = ("FM-1_921", "v0.1-test1") if hybrid else ("FM-1_920", "v0.1")
     flags = {
+        "MASHINA_HYBRID": "1" if hybrid else "0",
         "FELUCCA_UNIFIED_DRUMS": "1", "UD_CLASSIC": "1",
         "MASHINA_BLE_EXPERIMENT": "1", "FELUCCA_LIB96": "1",
         "FELUCCA_LIB32": "1", "FELUCCA_LIB32_WRITE": "1",
@@ -479,14 +479,14 @@ def drum_sampler_device_test(sdk=None):
     }
     for k, v in flags.items():
         if os.environ.get(k, v) != v:
-            raise SystemExit(f"DRUM SAMPLER device test requires {k}={v}")
+            raise SystemExit(f"{mode} device test requires {k}={v}")
         os.environ[k] = v
     fm1pkg_make.SDK = sdk
     for rel, sha in SDK_SHA256.items():
         if hashlib.sha256(fm1pkg_make.sdk_file(rel)).hexdigest() != sha:
-            raise SystemExit(f"DRUM SAMPLER: pinned SDK checksum mismatch: {rel}")
+            raise SystemExit(f"{mode}: pinned SDK checksum mismatch: {rel}")
     OUT.mkdir(parents=True, exist_ok=True)
-    dest = OUT / "mashina-drum-sampler-0.1.fwsc"
+    dest = OUT / ("mashina-hybrid-0.1-test1.fwsc" if hybrid else "mashina-drum-sampler-0.1.fwsc")
     dest.unlink(missing_ok=True)
     subprocess.run(["sh", str(SRC / "tools" / "fetch_ble_experiment.sh")], check=True)
     with ThreadPoolExecutor(2) as ex:
@@ -498,23 +498,26 @@ def drum_sampler_device_test(sdk=None):
     errors += mmio_check()
     for n in notes: print("OK", n)
     for e in errors: print("FAIL", e)
-    if errors: raise SystemExit("DRUM SAMPLER: build checks failed")
+    if errors: raise SystemExit(f"{mode}: build checks failed")
     # Always invalidate sampler ownership and global settings before app install.
     # The clean tag authorizes only the fixed marker/settings sectors.
-    pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY, fm1pkg_make.SAMPLER_CLEAN_TAG), ota, PRODUCT)
+    tag = fm1pkg_make.HYBRID_CLEAN_TAG if hybrid else fm1pkg_make.SAMPLER_CLEAN_TAG
+    pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY, tag), ota, PRODUCT)
     if b"FELUCCA-LOADER-1" not in pkg: raise SystemExit("missing loader marker")
     dest.write_bytes(pkg)
     print("APP_FLASH_BYTES", len(img), "FREE_BYTES", APP_SLOT-len(img))
-    print("DRUM SAMPLER v0.1:", dest, len(pkg), PRODUCT, hashlib.sha256(pkg).hexdigest())
+    print(mode, VERSION, dest, len(pkg), PRODUCT, hashlib.sha256(pkg).hexdigest())
     return 0
 
 
 def main():
-    p = argparse.ArgumentParser(description="MASHINA DRUM SAMPLER clean hardware-test build")
-    p.add_argument("--drum-sampler-device-test", action="store_true", required=True)
+    p = argparse.ArgumentParser(description="Explicit destructive-only FM1 hardware-test build")
+    group = p.add_mutually_exclusive_group(required=True)
+    group.add_argument("--drum-sampler-device-test", action="store_true")
+    group.add_argument("--hybrid-device-test", action="store_true")
     p.add_argument("--sdk", type=Path)
     args = p.parse_args()
-    return drum_sampler_device_test(args.sdk)
+    return drum_sampler_device_test(args.sdk, hybrid=args.hybrid_device_test)
 
 if __name__ == "__main__":
     sys.exit(main())

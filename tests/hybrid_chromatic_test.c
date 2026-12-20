@@ -36,6 +36,37 @@ static ud_voice_t *find(unsigned track,unsigned note,unsigned source){
     }
     return 0;
 }
+/* Drive actual 60-voice data paths and both core masks with layered
+ * chromatic notes. This is correctness testing, not FM1 timing. */
+static ud_machine_t single, split;
+static int32_t whole[5][CTL], c0[5][CTL], c1[5][CTL];
+static void polyphony(void){
+    for(unsigned fx=0;fx<3;fx++){
+        ud_init(&ud_device);ud_enable_tracks(&ud_device);
+        for(unsigned t=0;t<HYBRID_TRACKS;t++){
+            ud_pad_t *p=&ud_device.kit[0].pad[t];
+            p->channel=1;p->layer[0].kind=t;p->layer[0].level=35;
+            if(fx)p->layer[0].fx[3]=25;
+            if(fx==2)p->layer[0].fx[0]=20,p->layer[0].fx[1]=30,p->layer[0].fx[2]=40;
+        }
+        ud_weighted_budget(&ud_device,UD_VOICES,UD_VOICES,0);
+        for(unsigned n=48;n<58;n++)ud_hit_from(&ud_device,n,100,1,0);
+        unsigned expected=UD_VOICES*UD_COST_REF/(UD_COST_REF+fx);
+        assert(ud_busy(&ud_device)==expected);
+        assert(ud_work(&ud_device)<=UD_VOICES*UD_COST_REF);
+        single=ud_device;split=ud_device;
+        ud_voice_mask_t mask=ud_split_mask(&split,0);
+        assert(mask&&mask!=UD_ALL_MASK);
+        assert(ud_render_fx(&single,whole[0],whole[1],whole[2],whole[3],whole[4])==expected);
+        unsigned a=ud_render_range(&split,c0[0],c0[1],c0[2],c0[3],c0[4],UD_ALL_MASK&~mask);
+        unsigned b=ud_render_range(&split,c1[0],c1[1],c1[2],c1[3],c1[4],mask);
+        assert(a&&b&&a+b==expected);
+        for(unsigned i=0;i<5;i++)for(unsigned k=0;k<CTL;k++)assert(whole[i][k]==c0[i][k]+c1[i][k]);
+        ud_weighted_budget(&ud_device,12u,UD_VOICES,1);
+        assert(ud_work(&ud_device)<=12u*UD_COST_REF);
+        printf("HYBRID host DSP: fx=%u active=%u weighted budget reduced to 12 reference voices\n",fx,expected);
+    }
+}
 int main(void){
     bind_samples();ud_init(&ud_device);ud_enable_tracks(&ud_device);
     assert(HYBRID_TRACKS==6u);
@@ -100,6 +131,7 @@ int main(void){
     memcpy(wire,"UDK8",4);
     assert(ud_kit_load(&ud_device,wire,sizeof wire)!=0);
     assert(ud_device.kit[0].pad[5].channel==16);
+    polyphony();
     puts("PASS: six chromatic tracks, pitch octaves, shared sample and MIDI routing, isolated gate release, full keyboard, HYBRID kit validation");
     return 0;
 }

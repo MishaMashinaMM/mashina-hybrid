@@ -112,6 +112,7 @@ def sdk_file(rel):
 
 
 SAMPLER_CLEAN_TAG = b"MASHINA-DRUM-SAMPLER-CLEAN-0001".ljust(32, b"\x00")
+HYBRID_CLEAN_TAG = b"MASHINA-HYBRID-CLEAN-0001".ljust(32, b"\x00")
 LIB96_LAYOUT_TAG = b"MASHINA-FM1-LIB96-MPS2-ABI-0001".ljust(32, b"\x00")
 
 def flash_image(app, key, layout_tag=None):
@@ -167,8 +168,8 @@ def flash_image(app, key, layout_tag=None):
     sfc(region, 0, len(region), 0, key)
     f[0x4000:0x4000 + len(region)] = region
     # Raw PCM belongs to the unencrypted loader-written tail, never to app.bin.
-    from gen_drum_sampler_starter import make, START, END
-    starter, _ = make()
+    from gen_drum_sampler_starter import make, make_hybrid, START, END
+    starter, _ = make_hybrid() if layout_tag == HYBRID_CLEAN_TAG else make()
     assert APP_REGION_END <= START and START+len(starter) <= END == FLASH_SIZE
     f[START:START+len(starter)] = starter
     for s in range(0x5000, FLASH_SIZE + 1, 0x1000):     # no 4K-256 slot of the image may read as an update record

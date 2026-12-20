@@ -114,7 +114,11 @@ static int ldr_check(uint32_t fl_off, uint32_t fl_size, uint32_t want, uint16_t 
  * Never erase a package-controlled address or touch the protected key sector. */
 static int ldr_layout_transition(uint8_t layout[32],uint32_t key,uint8_t *scratch)
 {
+    #if defined(MASHINA_HYBRID) && MASHINA_HYBRID
+    static const uint8_t tag[32]="MASHINA-HYBRID-CLEAN-0001";
+#else
     static const uint8_t tag[32]="MASHINA-DRUM-SAMPLER-CLEAN-0001";
+#endif
     static const uint32_t sectors[]={0xD6000u,0xD7000u,0xFC000u,0xFD000u};
     ldr_sfc(layout,32u,LDR_LAYOUT_OFF-LDR_APP_LO,key);
     if(!ota_memeq(layout,tag,32u))return -14;

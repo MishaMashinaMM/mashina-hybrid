@@ -1,8 +1,8 @@
-# MASHINA HYBRID v0.2-test1
-Expanded DSP hardware-test build — product ID **FM-1_922**, loader ota-FM-1_922.
+# MASHINA HYBRID v0.3-test1
+Refined DSP and partial screen update hardware-test build — product ID **FM-1_923**, loader ota-FM-1_923.
 
 ## Install
-- Before flashing, export a complete backup with the Web Library for the firmware currently on the FM1. Keep that backup and a known-good recovery package. HYBRID does not import old firmware backups.
+- Before flashing, export a complete backup with the Web Library for the firmware currently on the FM1. Keep that backup and a known-good recovery package. HYBRID imports its own v0.2 HSB2 complete backups; other MASHINA firmware backup formats remain incompatible.
 - This is destructive every time: it replaces musical data, global settings and pairings. There is no migration. Do not use a valuable unbacked-up device.
 - Extract the **entire** installer archive. On Windows, open a terminal in the extracted directory and run `py -m http.server 8000`. Open http://localhost:8000 in Chrome or Edge. Do not double-click individual HTML files.
 - Connect exactly one FM1 over a data USB cable; close any MIDI applications. Allow SysEx, acknowledge the warning and press Install. Keep power and USB connected until the installer confirms the identity.
@@ -19,12 +19,12 @@ Expanded DSP hardware-test build — product ID **FM-1_922**, loader ota-FM-1_92
 ## Editing sounds while playing
 Press EDIT repeatedly (or turn SELECT) to navigate the five pages. PRESET selects a track without leaving the page.
 - **Playback:** CLASSIC changes both pitch and length. STRETCH uses overlapping grains with independent pitch and transport. GRANULAR adds controllable grain scatter. Choose forward, reverse, loop or reverse loop, and crop using START/END.
-- **Time/grain:** TIME 25–200% controls the duration relative to the cropped sample in STRETCH/GRANULAR. GRAIN 10–100 ms adjusts the window; SCATTER changes the random grain position in GRANULAR. Loop modes require GATED; otherwise they play once.
+- **Time/grain:** TIME 25–400% controls the duration relative to the cropped sample. Turning TIME away from 100% while in CLASSIC automatically selects STRETCH. Explicitly selecting CLASSIC resets TIME to 100%. The TIME page footer shows the active engine. Long gated loops continue until key release; use forward/reverse ONE SHOT to compare finite duration. Above 200%, TIME uses 5% steps. GRAIN 10–100 ms adjusts the window; SCATTER changes the random grain position in GRANULAR. Loop modes require GATED; otherwise they play once.
 - **Envelope:** attack, decay and release in 10 ms steps; sustain in percent. Release 0 retains the short anti-click fade. Natural sample ends still end notes.
 - **Filter:** off, low-pass or high-pass; cutoff and bipolar envelope amount. It is a smooth one-pole filter, not a resonant filter.
-- **Cross mod:** select another track as a sample oscillator, AM (amplitude modulation) or RM (ring modulation), and depth. The selected source track contributes its assigned sample, crop, direction, root and pitch. It does not need to receive a note separately. The modulator loops over the cropped sample and is independent of the source track’s level/effects. This is audio-rate sample-on-sample synthesis, not a live post-FX cross-track audio bus.
+- **Cross mod:** select another track as a sample oscillator, choose AM (gain-compensated amplitude modulation), RM (ring modulation), PM (audio-rate carrier read-head phase modulation) or FOLD (nonlinear wavefolding of the carrier/source sum), and depth. Choosing a source with depth zero sets it to 100% so the change can be heard on the next note. MOD TUNE offsets the source by ±24 semitones; try 7 or 12 for distinct sidebands. Source drive makes quieter samples more effective. The selected source track contributes its assigned sample, crop, direction, root and pitch. It does not need to receive a note separately. The modulator loops over the cropped sample and is independent of the source track’s level/effects. This is audio-rate sample-on-sample synthesis, not a live post-FX cross-track audio bus.
 - **LFO:** press LFO a second time to edit destination, wave/mode, rate and depth. Pitch modulation changes pitch without changing the transport in STRETCH/GRANULAR. Other destinations include level, pan, tone and effect sends.
-These settings, including learned CC macros, are stored with performance/USER setups and included in the new complete backup. Changes affect new notes. Select sustained or textured banks for interesting results.
+These settings, including learned CC macros, are stored with performance/USER setups and included in the new complete backup. Sound parameter changes affect new notes (retrigger after changing TIME or modulation). Select sustained or textured banks for interesting results.
 
 Try a normal musical workflow: assign a few instruments, create a layered patch, play a chord, change engine and grain settings, try gated looping, adjust the envelope and filter, assign an LFO and save. Compare the same note at C2, C3 and C4 using CLASSIC then STRETCH and GRANULAR.
 
@@ -46,8 +46,11 @@ Repeat each group several times, pause if there is crackling or persistent noise
 1. Open Web Library from the installer. Connect FM1 and read all data before editing. Export a JSON backup plus complete .MSB.
 2. Copy .MSB to the FAT32 stick's root folder `MASHINA-HYBRID`. Sample-only BANK.SMP files use the same folder.
 3. Connect the stick via a compatible powered OTG adapter. On FM1 select GLO > USB STORAGE, OCT+ to browse, PRESET to select .MSB, then OCT+ twice to confirm. Wait for BACKUP VERIFIED. Do not disconnect power or USB. The restore should not reboot.
-4. Confirm samples, all eight USER slots, six instrument mappings, current performance, and CC macros. System preferences and pairing credentials are not in .MSB. The sample-only SMP4 format is portable, but old complete backups are not.
+4. Confirm samples, all eight USER slots, six instrument mappings, current performance, and CC macros. System preferences and pairing credentials are not in .MSB. The sample-only SMP4 format and v0.2 HSB2 complete backups are accepted. New settings (extended time, MOD TUNE, PM/FOLD) are not readable by the old v0.2 firmware.
 5. When complete, reboot manually to confirm persistence.
 
+## Display regression
+Switch tracks with PRESET or SEL on EDIT, ENV, track FX and LFO pages. Track selection must update the title, old/new track badges and only changed control cards or sample labels (no full-screen clear). The emulator instrumentation verifies this across all those pages.
+
 ## Known scope
-The stretch/granular algorithm is lightweight overlapping grains, not a phase vocoder; pitch-shifting and time stretching can produce audible grain artifacts, especially on transient material. Advanced modes have higher provisional weighted cost. Live post-FX cross-track audio routing, FM and recording/resampling are not yet implemented. Stage 3 changes the kit and backup format (HYG2/HYK2/HSB2, HY/9), while SMP4 sample banks remain compatible. Hardware stability and actual polyphony need FM1 testing.
+The stretch/granular algorithm is lightweight overlapping grains, not a phase vocoder; pitch-shifting and time stretching can produce audible grain artifacts, especially on transient material. Advanced modes have higher provisional weighted cost. Live post-FX cross-track audio routing, FM and recording/resampling are not yet implemented. Stage 4 retains HYG2/HYK2/HSB2 and HY/9. The new fields use previously unused bits and extended values, so v0.2 backups remain importable. SMP4 sample banks remain compatible. Hardware stability and actual polyphony need FM1 testing.

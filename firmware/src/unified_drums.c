@@ -300,7 +300,7 @@ static void ud_retire(ud_machine_t *d,uint32_t slot,int allow_fade)
  * four units. Reserve the full cost of pending hits and fade tails; do not
  * discount established decays until measured. */
 #define UD_COST_REF 4u
-#define UD_COST_MAX 24u
+#define UD_COST_MAX 28u
 static uint32_t ud_layer_cost(const ud_machine_t *d,const ud_layer_t *l,uint32_t track)
 {
     uint32_t w=4u,k=ud_sound_kind(l->model,l->kind);
@@ -315,12 +315,12 @@ static uint32_t ud_layer_cost(const ud_machine_t *d,const ud_layer_t *l,uint32_t
 #endif
     }
     #if MASHINA_HYBRID
-    if(l->hy.engine!=HY_CLASSIC)w+=6;
+    if(hy_engine(&l->hy)!=HY_CLASSIC)w+=7;
     if(l->hy.play!=HY_FORWARD)w++;
     if(l->hy.filter)w+=2;
     if(l->hy.attack||l->hy.decay||l->hy.sustain!=127||l->hy.release)w++;
     if(l->lfo_depth)w++;
-    if(l->hy.mod_source&&l->hy.mod_amount)w+=4;
+    if(l->hy.mod_source&&l->hy.mod_amount)w+=l->hy.mod_mode==HY_PM?6:5;
 #endif
     if(l->fx[3]||ud_fx_dist[0]||(d->multi&&d->tracks[track].fx[0])||
        (l->lfo_depth&&l->lfo_dest==UDLFO_DIST))++w;
@@ -494,7 +494,7 @@ static uint32_t ud_trigger_pad_ex(ud_machine_t *d,uint32_t track,uint32_t p,uint
             if(l->hy.mod_source&&l->hy.mod_amount){
                 const ud_pad_t *src=&d->kit[0].pad[l->hy.mod_source-1];
                 const ud_layer_t *sl=&src->layer[0];
-                int32_t pitch16=((int32_t)v->note-src->note+sl->pitch)*16;
+                int32_t pitch16=((int32_t)v->note-src->note+sl->pitch+l->hy.mod_tune)*16;
                 if(smp_voice_start(&ud_smp_bank,&v->mod_sample,sl->kind,ud_ratio(pitch16),FS)){
                     uint32_t a=v->mod_sample.len*sl->hy.start/100u,b=(v->mod_sample.len*sl->hy.end+99u)/100u;
                     v->mod_sample.begin+=a;v->mod_sample.len=b-a;v->mod_reverse=sl->hy.play&1;
@@ -798,15 +798,8 @@ static uint32_t ud_render_range(ud_machine_t *d,int32_t *left,int32_t *right,
         #if MASHINA_HYBRID
         if(l->lfo_depth&&l->lfo_dest==UDLFO_PITCH)
             v->state.smp.step=hy_step(ud_smp_bank.slot[l->kind].rate,ud_ratio(pitch),FS);
-        v->active=ud_is_smp(l->model)&&hy_render(&ud_smp_bank,&v->state.smp,&v->hy,&l->hy,y,CTL);
-        if(v->mod_sample.len){
-            smp_voice_t *m=&v->mod_sample;uint32_t end=m->len<<13;
-            for(uint32_t i=0;i<CTL;i++){
-                int32_t mod=hy_read(&ud_smp_bank,m,m->pos,v->mod_reverse,1);
-                y[i]=hy_modulate(clamp(y[i],-32768,32767),mod,l->hy.mod_mode,l->hy.mod_amount);
-                m->pos=hy_advance(m->pos,m->step,end,1);
-            }
-        }
+        v->active=ud_is_smp(l->model)&&hy_render_ex(&ud_smp_bank,&v->state.smp,&v->hy,&l->hy,
+            &v->mod_sample,v->mod_reverse,ud_smp_bank.slot[l->kind].rate/250u+1u,y,CTL);
 #else
         v->active=ud_is_smp(l->model)&&smp_voice_render(&ud_smp_bank,&v->state.smp,y,CTL);
 #endif
@@ -959,11 +952,11 @@ static uint32_t ud_set_track(ud_machine_t *d,uint32_t track,uint32_t pad,uint32_
     case 11:p->enabled=value!=0;break;
     case 12:case 13:case 14:case 15:l->fx[field-12]=(uint8_t)clamp(value,0,100);break;
 #if MASHINA_HYBRID
-    case 16:l->hy.engine=clamp(value,0,2);break;
+    case 16:l->hy.engine=clamp(value,0,2);if(l->hy.engine==HY_CLASSIC)l->hy.time=100;break;
     case 17:l->hy.play=clamp(value,0,3);break;
     case 18:l->hy.start=clamp(value,0,l->hy.end-1);break;
     case 19:l->hy.end=clamp(value,l->hy.start+1,100);break;
-    case 20:l->hy.time=clamp(value,25,200);break;
+    case 20:l->hy.time=hy_time_code(value);if(l->hy.time!=100&&l->hy.engine==HY_CLASSIC)l->hy.engine=HY_STRETCH;break;
     case 21:l->hy.grain=clamp(value,10,100);break;
     case 22:l->hy.spray=clamp(value,0,100);break;
     case 24:l->hy.attack=clamp(value,0,127);break;
@@ -973,9 +966,10 @@ static uint32_t ud_set_track(ud_machine_t *d,uint32_t track,uint32_t pad,uint32_
     case 28:l->hy.filter=clamp(value,0,2);break;
     case 29:l->hy.cutoff=clamp(value,0,127);break;
     case 30:l->hy.filter_env=clamp(value,-63,63);break;
-    case 31:l->hy.mod_source=clamp(value,0,6);break;
-    case 32:l->hy.mod_mode=clamp(value,0,1);break;
+    case 31:l->hy.mod_source=clamp(value,0,6);if(l->hy.mod_source&&!l->hy.mod_amount)l->hy.mod_amount=HY_MOD_DEFAULT;break;
+    case 32:l->hy.mod_mode=clamp(value,0,HY_FOLD);break;
     case 33:l->hy.mod_amount=clamp(value,0,63);break;
+    case 34:l->hy.mod_tune=clamp(value,-24,24);break;
 #endif
     case 45:p->channel=(uint8_t)clamp(value,0,16);break;
     case 46:p->choke=(uint8_t)clamp(value,0,7);break;
@@ -1010,11 +1004,11 @@ static int32_t ud_get_track(const ud_machine_t *d,uint32_t track,uint32_t pad,ui
     const ud_pad_t *p=&d->kit[track].pad[pad];const ud_layer_t *l=&p->layer[layer];
     switch(field){case 0:return p->note;case 1:return l->enabled;case 2:return l->model;case 3:return ud_sound_kind(l->model,l->kind);case 4:return l->level;case 5:return l->pan;case 6:return l->pitch;case 7:return l->delay;case 8:return l->curve;case 9:return l->vmin;case 10:return l->vmax;case 11:return p->enabled;default:break;}
 #if MASHINA_HYBRID
-    if(field==16)return l->hy.engine;
+    if(field==16)return hy_engine(&l->hy);
     if(field==17)return l->hy.play;
     if(field==18)return l->hy.start;
     if(field==19)return l->hy.end;
-    if(field==20)return l->hy.time;
+    if(field==20)return hy_time_percent(l->hy.time);
     if(field==21)return l->hy.grain;
     if(field==22)return l->hy.spray;
     if(field==24)return l->hy.attack;
@@ -1027,6 +1021,7 @@ static int32_t ud_get_track(const ud_machine_t *d,uint32_t track,uint32_t pad,ui
     if(field==31)return l->hy.mod_source;
     if(field==32)return l->hy.mod_mode;
     if(field==33)return l->hy.mod_amount;
+    if(field==34)return l->hy.mod_tune;
 #endif
     if(field==45)return p->channel;
     if(field==46)return p->choke;

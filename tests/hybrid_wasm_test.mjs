@@ -78,4 +78,38 @@ for(const [f,v] of advanced)assert.equal(e.web_ud_track_get(0,5,0,f),v);
 const live=await captureComplete(p,validate);assert.deepEqual(live.kits,usb.kits);assert.deepEqual(live.samples,usb.samples);
 const image=nor.slice();({e,nor,p,validate}=await boot(image));
 const persisted=await captureComplete(p,validate);assert.deepEqual(persisted.kits,usb.kits);assert.deepEqual(persisted.samples,usb.samples);
-console.log('PASS: distinct HYBRID USB backup validates before writes and restores tracks, USER setups and samples without restart; data survives reboot');
+console.log('PASS: v0.2-compatible HSB2 backup restores tracks, USER setups and sample bank; data survives reboot');
+const extended=[[20,350],[32,3],[34,-17]];
+for(const [f,v] of extended)assert.equal(e.web_ud_track_set(0,5,0,f,v),0);
+const next=await captureComplete(p,validate);
+const extendedMSB=encodeMSB(next,validate);
+({e,nor,p,validate}=await boot());
+assert.equal(restore(extendedMSB),0);
+for(const [f,v] of [...advanced.filter(([f])=>!extended.some(([g])=>g===f)),...extended])assert.equal(e.web_ud_track_get(0,5,0,f),v);
+const nextLive=await captureComplete(p,validate);assert.deepEqual(nextLive.kits,next.kits);assert.deepEqual(nextLive.samples,next.samples);
+({e,nor,p,validate}=await boot(nor.slice()));
+assert.deepEqual((await captureComplete(p,validate)).kits,next.kits);
+console.log('PASS: extended time, modulation type and source tune survive complete USB restore and reboot');
+
+// Exercise real panel navigation and LCD instrumentation (not a source-code proxy).
+({e,nor,p,validate}=await boot());
+const frames=(n=3)=>{for(let i=0;i<n;i++)e.web_render(1024);};
+const button=b=>{e.web_buttons(1<<b);frames();e.web_buttons(0);frames();};
+frames(120);
+const EDIT=4,ENV=2,LFO=3,FX=0,SEL=1,PRESET=1;
+const switchTrack=(label,limit=57600,viaButton=false)=>{
+ const track=e.web_ud_ui_state(3),clears=e.web_screen_metrics(0),pixels=e.web_screen_metrics(1);
+ if(viaButton)button(SEL);else{e.web_enc(PRESET,1);frames();}
+ assert.equal(e.web_ud_ui_state(3),(track+1)%6,label+' selected next track');
+ assert.equal(e.web_screen_metrics(0),clears,label+' no full screen clear');
+ const sent=e.web_screen_metrics(1)-pixels;
+ assert.ok(sent>0&&sent<limit,label+' partial regions only: '+sent);
+ console.log('PASS: '+label+' switched with '+sent+' LCD pixels, no full clear');
+};
+button(EDIT);
+for(let i=0;i<5;i++){if(i)button(EDIT);switchTrack('EDIT '+(i+1),20000);}
+button(ENV);for(let i=0;i<4;i++){if(i)button(ENV);switchTrack('ENV '+(i+1));}
+button(FX);switchTrack('track FX',20000,true);
+button(LFO);switchTrack('track overview');
+button(LFO);switchTrack('track LFO',20000);
+

@@ -20,7 +20,7 @@ tag=bytearray(image[0x40e0:0x4100]);pkg.sfc(tag,0,32,-0xe0,pkg.KEY)
 assert bytes(tag) == pkg.HYBRID_CLEAN_TAG != pkg.SAMPLER_CLEAN_TAG
 if len(sys.argv)==3:
     ota = b"FELUCCA-LOADER-1"+bytes(1024)
-    Path(sys.argv[1]).write_bytes(pkg.ufw(image, ota, "FM-1_922"))
+    Path(sys.argv[1]).write_bytes(pkg.ufw(image, ota, "FM-1_923"))
     old = pkg.flash_image(b"\x11"*100, pkg.KEY, pkg.SAMPLER_CLEAN_TAG)
     Path(sys.argv[2]).write_bytes(pkg.ufw(old, ota, "FM-1_920"))
 print("PASS: exact HYBRID pitched PCM, independent clean tag and app boundary")

@@ -2,7 +2,7 @@
 
 Development repository for a polyphonic, chromatically playable sample-based synthesizer for the M-VAVE FM1.
 
-**Status: Stage 3 expanded DSP hardware-test branch.** The opt-in HYBRID engine has six chromatic tracks, a turquoise UI, a 32-sample C3 starter, an independent portable backup identity, and a destructive-only test installer (FM-1_922). Adds CLASSIC/STRETCH/GRANULAR playback, independent time control, reverse and gated loops, cropping, ADSR, envelope-modulated low/high-pass filtering per-track LFO and sample-on-sample AM/RM with a selectable source track. Hardware performance and USB backup restoration remain to be verified on a physical FM1. See [hardware test instructions](docs/HYBRID-HARDWARE-TEST.md) and [Stage 1 development notes](docs/HYBRID-STAGE1.md).
+**Status: Stage 4 refined DSP and partial screen update hardware-test branch.** The opt-in HYBRID engine has six chromatic tracks, a turquoise UI, a 32-sample C3 starter, an independent portable backup identity, and a destructive-only test installer (FM-1_923). CLASSIC/STRETCH/GRANULAR playback, independent 25–400% time control, reverse and gated loops, cropping, ADSR, envelope-modulated low/high-pass filtering, per-track LFO and stronger sample-on-sample AM/RM/PM/FOLD with independent modulator tuning. Track selection uses changed-region rendering. Complete USB backup restoration was verified by the user on v0.2; this build retains HSB2 and imports those backups. Actual CPU load and the new sound modes still need hardware testing. See [hardware test instructions](docs/HYBRID-HARDWARE-TEST.md) and [Stage 1 development notes](docs/HYBRID-STAGE1.md).
 
 ## Foundation
 

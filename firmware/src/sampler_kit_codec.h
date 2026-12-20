@@ -59,18 +59,26 @@ static int ud_layer_unpack_sampler(ud_layer_t *l,const uint8_t *w){
 #if MASHINA_HYBRID
 static void hy_pack(const ud_layer_t *l,uint8_t *w){
     const hy_params_t *p=&l->hy;
-    w[0]=p->engine|(p->play<<2)|(p->mod_source<<4)|(p->mod_mode<<7);w[1]=p->start;w[2]=p->end;w[3]=p->time;w[4]=p->grain;w[5]=p->spray;
-    w[6]=p->attack;w[7]=p->decay;w[8]=p->sustain;w[9]=p->release;
+    /* Zero extension bits preserve v0.2's exact records. Six spare high bits
+     * hold signed-magnitude source tuning; the LFO descriptor's unused bit
+     * extends the modulation mode without changing record geometry. */
+    uint32_t t=p->mod_tune<0?32u+(uint32_t)-p->mod_tune:(uint32_t)p->mod_tune;
+    w[0]=p->engine|(p->play<<2)|(p->mod_source<<4)|((p->mod_mode&1u)<<7);
+    w[1]=p->start|((t&1u)<<7);w[2]=p->end|((t&2u)<<6);w[3]=p->time;
+    w[4]=p->grain|((t&4u)<<5);w[5]=p->spray|((t&8u)<<4);
+    w[6]=p->attack|((t&16u)<<3);w[7]=p->decay|((t&32u)<<2);w[8]=p->sustain;w[9]=p->release;
     w[10]=p->filter|(p->mod_amount<<2);w[11]=p->cutoff;w[12]=(uint8_t)(p->filter_env+63);
-    w[13]=l->lfo_dest|(l->lfo_shape<<3);w[14]=l->lfo_rate;w[15]=l->lfo_depth;
+    w[13]=l->lfo_dest|(l->lfo_shape<<3)|((p->mod_mode&2u)<<6);w[14]=l->lfo_rate;w[15]=l->lfo_depth;
 }
 static int hy_unpack(ud_layer_t *l,const uint8_t *w){
-    if(w[12]>126||(w[13]&0x80))return 0;
-    l->hy=(hy_params_t){.engine=w[0]&3,.play=(w[0]>>2)&3,.start=w[1],.end=w[2],.time=w[3],
-        .grain=w[4],.spray=w[5],.attack=w[6],.decay=w[7],.sustain=w[8],.release=w[9],
+    uint32_t t=(w[1]>>7)|((w[2]>>6)&2u)|((w[4]>>5)&4u)|((w[5]>>4)&8u)|((w[6]>>3)&16u)|((w[7]>>2)&32u);
+    if(w[12]>126||t==32u||(t&31u)>24u)return 0;
+    l->hy=(hy_params_t){.engine=w[0]&3,.play=(w[0]>>2)&3,.start=w[1]&127,.end=w[2]&127,.time=w[3],
+        .grain=w[4]&127,.spray=w[5]&127,.attack=w[6]&127,.decay=w[7]&127,.sustain=w[8],.release=w[9],
         .filter=w[10]&3,.cutoff=w[11],.filter_env=(int8_t)((int32_t)w[12]-63),
-        .mod_source=(w[0]>>4)&7,.mod_mode=w[0]>>7,.mod_amount=w[10]>>2};
-    l->lfo_dest=w[13]&7;l->lfo_shape=w[13]>>3;l->lfo_rate=w[14];l->lfo_depth=w[15];
+        .mod_source=(w[0]>>4)&7,.mod_mode=(w[0]>>7)|((w[13]>>6)&2u),.mod_amount=w[10]>>2,
+        .mod_tune=(int8_t)((t&32u)?-(int32_t)(t&31u):(int32_t)t)};
+    l->lfo_dest=w[13]&7;l->lfo_shape=(w[13]>>3)&15;l->lfo_rate=w[14];l->lfo_depth=w[15];
     return ud_layer_valid(l);
 }
 #endif

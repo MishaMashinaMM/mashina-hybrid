@@ -428,7 +428,7 @@ static void ui_leds(void)
         else if(ud_ui_active){
             static const uint8_t page_btn[]={
                 B_ENV,B_ENV,B_ENV,B_FX,B_EDIT,B_SAVE,B_GLO,
-                B_ENV,B_LFO,B_ARP,B_ARP,B_ARP,B_SEQ,B_REC,B_SCL
+                B_ENV,B_LFO,B_ARP,B_ARP,B_ARP,B_SEQ,B_REC,B_SCL,B_LFO
             };
             if(ud_ui_page<sizeof page_btn)active|=1u<<page_btn[ud_ui_page];
         }

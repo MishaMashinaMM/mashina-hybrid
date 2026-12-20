@@ -67,6 +67,48 @@ static void polyphony(void){
         printf("HYBRID host DSP: fx=%u active=%u weighted budget reduced to 12 reference voices\n",fx,expected);
     }
 }
+/* Compare actual post-gain rendered audio, not just the parameter bytes.
+ * The modulator is on another channel and is never separately triggered. */
+static void cross_synthesis(void){
+    enum { BLOCKS=24 };
+    static int32_t dry[BLOCKS][CTL];
+    for(unsigned pass=0;pass<6;pass++){
+        ud_init(&ud_device);ud_enable_tracks(&ud_device);
+        assert(!ud_set_track(&ud_device,0,0,0,20,350));
+        assert(ud_get_track(&ud_device,0,0,0,16)==HY_STRETCH);
+        assert(ud_get_track(&ud_device,0,0,0,20)==350);
+        assert(!ud_set_track(&ud_device,0,0,0,16,HY_CLASSIC));
+        assert(ud_get_track(&ud_device,0,0,0,20)==100);
+        if(pass){
+            assert(!ud_set_track(&ud_device,0,0,0,31,2));
+            assert(ud_get_track(&ud_device,0,0,0,33)==63);
+            assert(!ud_set_track(&ud_device,0,0,0,32,pass==5?HY_RM:pass-1));
+            assert(!ud_set_track(&ud_device,0,0,0,34,7));
+            if(pass==5)assert(!ud_set_track(&ud_device,0,0,0,33,0));
+        }
+        assert(ud_hit_from(&ud_device,48,100,1,0)==1);
+        ud_voice_t *v=find(0,48,1);assert(v);
+        if(pass&&pass!=5)assert(v->mod_sample.len&&v->mod_sample.step>v->state.smp.step);
+        uint64_t diff=0,energy=0,wet=0;
+        for(unsigned b=0;b<BLOCKS;b++){
+            assert(ud_render(&ud_device,left,right)==1);
+            for(unsigned i=0;i<CTL;i++){
+                if(!pass)dry[b][i]=left[i];
+                int64_t a=dry[b][i],x=left[i],d=x-a;
+                diff+=d<0?-d:d;energy+=a<0?-a:a;wet+=x<0?-x:x;
+            }
+        }
+        assert(energy&&wet);
+        if(pass==5)assert(!diff);
+        else if(pass){printf("HYBRID cross mode %u: dry difference %llu%%\n",pass-1,(unsigned long long)(100*diff/energy));assert(diff>energy/5);}
+    }
+    /* v0.2's original 16-byte extension must still decode and encode exactly. */
+    const uint8_t prior[16]={0x96,12,86,180,35,80,8,12,99,17,166,71,31,50,16,55};
+    ud_layer_t layer;ud_layer_init(&layer,UD_SMP_MODEL,0);
+    assert(hy_unpack(&layer,prior));assert(layer.hy.mod_tune==0&&layer.hy.mod_mode==1);
+    uint8_t encoded[16];hy_pack(&layer,encoded);assert(!memcmp(prior,encoded,16));
+    puts("PASS: audible AM/RM/PM/FOLD, source interval, depth bypass, time auto-switch, v0.2 wire compatibility");
+}
 int main(void){
     bind_samples();ud_init(&ud_device);ud_enable_tracks(&ud_device);
     assert(HYBRID_TRACKS==6u);
@@ -121,7 +163,7 @@ int main(void){
     assert(ud_hit_pad(&ud_device,27,100)==0);
     ud_panic(&ud_device);
     /* Distinct portable kit identity and exact restoration. */
-    const int fields[][2]={{16,2},{17,3},{18,12},{19,86},{20,180},{21,35},{22,80},{24,8},{25,12},{26,99},{27,17},{28,2},{29,71},{30,-32},{31,3},{32,1},{33,41},{49,2},{50,6},{51,16},{52,55}};
+    const int fields[][2]={{16,2},{17,3},{18,12},{19,86},{20,350},{21,35},{22,80},{24,8},{25,12},{26,99},{27,17},{28,2},{29,71},{30,-32},{31,3},{32,3},{33,41},{34,-17},{49,2},{50,6},{51,16},{52,55}};
     for(unsigned i=0;i<sizeof fields/sizeof *fields;i++)assert(!ud_set_track(&ud_device,0,5,0,fields[i][0],fields[i][1]));
     uint8_t wire[UD_KIT_WIRE];
     ud_kit_save(&ud_device,wire);
@@ -135,6 +177,7 @@ int main(void){
     assert(ud_kit_load(&ud_device,wire,sizeof wire)!=0);
     assert(ud_device.kit[0].pad[5].channel==16);
     polyphony();
+    cross_synthesis();
     puts("PASS: six chromatic tracks, pitch octaves, shared sample and MIDI routing, isolated gate release, full keyboard, HYBRID kit validation");
     return 0;
 }

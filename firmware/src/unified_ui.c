@@ -53,7 +53,7 @@ static const ud_ui_control_t ud_ui_hybrid[]={
     {"TIME",20},{"GRAIN",21},{"SCATTER",22},{"GATE",47},
     {"ATTACK",24},{"DECAY",25},{"SUSTAIN",26},{"RELEASE",27},
     {"FILTER",28},{"CUTOFF",29},{"ENV AMOUNT",30},{"GATE",47},
-    {"MOD SOURCE",31},{"MOD TYPE",32},{"MOD AMOUNT",33}};
+    {"MOD SOURCE",31},{"MOD TYPE",32},{"MOD AMOUNT",33},{"MOD TUNE",34}};
 static const char *const hy_edit_title[]={"PLAYBACK","TIME/GRAIN","ENVELOPE","FILTER","CROSS MOD"};
 static const ud_ui_control_t ud_ui_map[]={{"ROOT NOTE",0},{"TRACK ON",11},{"SAMPLE",3},{"MIDI RX",45}};
 static const ud_ui_control_t ud_ui_mix[]={{"GATE",47},{"LEVEL",4},{"PAN",5},{"PITCH",6}};
@@ -75,9 +75,12 @@ static const ud_ui_control_t ud_ui_alt[]={{"HIT 1 A",59},{"HIT 1 B",60},{"HIT 2 
 static void hybrid_select_track(int32_t delta){
     int32_t n=((int32_t)ud_ui_pad+delta)%(int32_t)HYBRID_TRACKS;
     if(n<0)n+=(int32_t)HYBRID_TRACKS;
+    if((uint32_t)n==ud_ui_pad)return;
     ud_ui_pad=(uint8_t)n;ud_ui_layer=0;
     uint32_t lock=irq_save();ud_device.hybrid_selected=ud_ui_pad;udg_track=0;irq_restore(lock);
-    ud_ui_edit_signature=~0u;ud_speed_reset();ud_ui_dirty=1;ui.force=1;
+    /* The current page structure did not change. Its region signatures
+     * update the old/new track badges and only the changed value cards. */
+    ud_ui_hot=255;ud_speed_reset();ud_ui_dirty=1;
 }
 #endif
 static int ud_ui_arp(void){return ud_ui_page==UDUI_HUMAN||ud_ui_page==UDUI_ALT;}
@@ -151,14 +154,15 @@ static int ud_cm_range(uint32_t model,uint32_t field,int32_t *lo,int32_t *hi){
     case 17:*hi=3;return 1;
     case 18:*hi=99;return 1;
     case 19:*lo=1;*hi=100;return 1;
-    case 20:*lo=25;*hi=200;return 1;
+    case 20:*lo=25;*hi=HY_TIME_MAX;return 1;
     case 21:*lo=10;*hi=100;return 1;
     case 22:*hi=100;return 1;
     case 24:case 25:case 26:case 27:case 29:return 1;
     case 30:*lo=-63;*hi=63;return 1;
     case 31:*hi=6;return 1;
-    case 32:*hi=1;return 1;
+    case 32:*hi=HY_FOLD;return 1;
     case 33:*hi=63;return 1;
+    case 34:*lo=-24;*hi=24;return 1;
     }
     if((field>=16&&field<=44)||field==48)return 0;
 #else
@@ -283,6 +287,11 @@ static void ud_ui_change(uint32_t k,uint32_t f,int32_t delta)
     int32_t range=ud_cm_range(model,f,&lo,&hi)?hi-lo:0;
     delta=ud_speed(EN_K1+k,delta,range,(2u<<16)|((uint32_t)ud_ui_page<<13)|(udg_track<<11)|(ud_ui_pad<<7)|(ud_ui_layer<<6)|f);
     int32_t old=ud_get_track(&ud_device,udg_track,ud_ui_pad,ud_ui_layer,f),v=old+delta;
+#if MASHINA_HYBRID
+    /* The extended duration range is quantized in 5% steps. A single
+     * encoder detent must still move it, in either direction. */
+    if(f==20&&(old>200||(old==200&&delta>0)))v=old+delta*5;
+#endif
     if(f==2)return;
     if(f==1||f==11)v=clamp(v,0,1);
     if(f==3)v=clamp(v,0,ud_kind_count(ud_ui_models[ud_ui_model()])-1);
@@ -311,6 +320,9 @@ static void ud_kit_label(char *b,uint32_t track,uint32_t cap)
  * transmitted only when the pixels differ. A forced page entry invalidates
  * the signatures; a knob turn never invalidates unrelated regions. */
 static uint32_t ud_glo_cache[32],ud_save_cache[32],ud_pad_cache[3],ud_foot_cache;
+#if MASHINA_HYBRID
+static uint32_t hy_header_cache[9]; /* title, six track badges, name, octave */
+#endif
 static uint8_t ud_glo_drawn=255,ud_save_drawn=255,ud_name_drawn;
 static int ud_changed(uint32_t *old,uint32_t sig,int full)
 {
@@ -795,7 +807,7 @@ static int ud_ui_input(uint32_t pressed)
     if(ud_ui_page!=UDUI_GLO&&ud_ui_page!=UDUI_SAVE&&ud_ui_page!=UDUI_BANK){
         if(UDP(B_OCTDN)||UDP(B_OCTUP)){int32_t d=(UDP(B_OCTUP)?1:0)-(UDP(B_OCTDN)?1:0);
             uint32_t lock=irq_save();ud_device.hybrid_octave=(int8_t)clamp((int32_t)ud_device.hybrid_octave+d,-4,4);irq_restore(lock);
-            ud_ui_dirty=1;ui.force=1;}
+            ud_ui_dirty=1;}
     }
     #endif
     if(ud_ui_page==UDUI_LFO){
@@ -965,7 +977,7 @@ static const char *ud_ui_value(char *b,uint32_t field,int32_t v)
     if(field==17){static const char *const names[]={"FORWARD","REVERSE","LOOP","REV LOOP"};return names[clamp(v,0,3)];}
     if(field==28){static const char *const names[]={"OFF","LOW PASS","HIGH PASS"};return names[clamp(v,0,2)];}
     if(field==31){if(!v)return "OFF";str_cpy(b,"TRACK ",8);fmt_int(b+6,v);return b;}
-    if(field==32)return v?"RING MOD":"AMPLITUDE";
+    if(field==32){static const char *const names[]={"AMPLITUDE","RING MOD","PHASE MOD","FOLD"};return names[clamp(v,0,HY_FOLD)];}
     if(field==33){fmt_int(b,(v*100+31)/63);str_cpy(b+str_len(b),"%",2);return b;}
     if(field==18||field==19||field==20||field==22){fmt_int(b,v);str_cpy(b+str_len(b),"%",2);return b;}
     if(field==21||field==24||field==25||field==27){fmt_int(b,field==21?v:v*10);str_cpy(b+str_len(b)," ms",4);return b;}
@@ -1095,15 +1107,18 @@ static void ud_ui_pad_header(int full){
     char b[24],n[8];
 #if MASHINA_HYBRID
     str_cpy(b,"HYBRID / TRACK ",sizeof b);fmt_int(b+str_len(b),ud_ui_pad+1);
-    cv_begin(240,64,T_BG);cv_text_in(3,1-AF_M_CAP_Y,234,&AF_M,b,T_TEXT,T_BG);
+    cv_begin(240,24,T_BG);cv_text_in(3,1-AF_M_CAP_Y,234,&AF_M,b,T_TEXT,T_BG);
+    ud_cv_region(0,0,&hy_header_cache[0],full);
     const ud_kit_t *kit=&ud_device.kit[0];
     for(uint32_t p=0;p<HYBRID_TRACKS;++p){
         uint32_t x=3+39*p;uint16_t bg=p==ud_ui_pad?T_VALUE:RGB(36,36,36),fg=p==ud_ui_pad?T_INK:T_TEXT;
-        cv_rect(x,28,37,23,bg);fmt_int(n,p+1);cv_text_in(x,31,37,&AF_S,n,kit->pad[p].enabled?fg:T_MID,bg);
+        cv_begin(37,23,bg);fmt_int(n,p+1);cv_text_in(0,3,37,&AF_S,n,kit->pad[p].enabled?fg:T_MID,bg);
+        ud_cv_region(x,28,&hy_header_cache[1+p],full);
     }
-    cv_text(4,53,&AF_X,ud_smp_name(kit->pad[ud_ui_pad].layer[0].kind),T_VALUE);
-    fmt_int(n,ud_device.hybrid_octave);cv_text_r(236,53,&AF_X,n,T_TEXT,T_BG);
-    ud_cv_bands(0,0,24,ud_pad_cache,full);return;
+    cv_begin(196,13,T_BG);cv_text_fit(4,2,&AF_X,ud_smp_name(kit->pad[ud_ui_pad].layer[0].kind),T_VALUE,T_BG,188);
+    ud_cv_region(0,51,&hy_header_cache[7],full);
+    cv_begin(44,13,T_BG);fmt_int(n,ud_device.hybrid_octave);cv_text_r(40,2,&AF_X,n,T_TEXT,T_BG);
+    ud_cv_region(196,51,&hy_header_cache[8],full);return;
 #else
     b[0]='G';b[1]='1'+udg_track;str_cpy(b+2," PAD ",6);fmt_int(b+str_len(b),ud_ui_pad+1);
     str_cpy(b+str_len(b),ud_ui_layer?" / B":" / A",5);
@@ -1171,7 +1186,13 @@ static void ud_ui_edit_draw(void){
 #endif
         :"SOUND",T_TEXT,RGB(58,58,58));
         if(fxpage&&ud_fx_page)cv_text(118,1,&AF_S,ud_fx_titles[ud_fx_page],T_VALUE);
-        if(edit)cv_text_fit(117,1,&AF_S,ud_ui_sound_name(model,ud_sound_kind(l->model,l->kind)),T_VALUE,T_BG,94);
+        if(edit){
+#if MASHINA_HYBRID
+            if(ud_ui_sub==1)cv_text_fit(117,1,&AF_S,ud_ui_value(v,16,hy_engine(&l->hy)),T_VALUE,T_BG,94);
+            else
+#endif
+            cv_text_fit(117,1,&AF_S,ud_ui_sound_name(model,ud_sound_kind(l->model,l->kind)),T_VALUE,T_BG,94);
+        }
         fmt_int(b,env?(ud_ui_env_index()+1):(arp||bank)?(ud_ui_page==UDUI_BANK?3:ud_ui_page==UDUI_ALT?2:1):fxpage?ud_fx_page+1:edit?ud_ui_sub+1:1);str_cpy(b+str_len(b),"/",2);fmt_int(b+str_len(b),pages);
         cv_text_r(237,1,&AF_S,b,T_VALUE,T_BG);
         if(cm_wait==2){cv_rect(0,0,240,18,T_BG);cv_text_in(0,1,240,&AF_S,"CC CAPTURED - TURN KNOB",T_VALUE,T_BG);}

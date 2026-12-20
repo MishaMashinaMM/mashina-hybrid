@@ -457,6 +457,8 @@ EXPORT uint32_t web_ud_track_busy(uint32_t t){uint32_t n=0;for(uint32_t i=0;i<UD
     return n;}
 #if MASHINA_HYBRID
 EXPORT uint32_t web_hybrid_tracks(void){return HYBRID_TRACKS;}
+EXPORT uint32_t web_hybrid_keyboard_mode(void){return ud_device.hybrid_keys;}
+EXPORT uint32_t web_hybrid_keyboard_targets(void){return ud_hybrid_local_mask(&ud_device);}
 EXPORT uint32_t web_hybrid_select(uint32_t t){if(t>=HYBRID_TRACKS)return 1;hybrid_select_track((int32_t)t-ud_ui_pad);return 0;}
 EXPORT uint32_t web_hybrid_root(uint32_t t){return t<HYBRID_TRACKS?ud_device.kit[0].pad[t].note:255u;}
 EXPORT uint32_t web_hybrid_rx(uint32_t t){return t<HYBRID_TRACKS?ud_device.kit[0].pad[t].channel:255u;}

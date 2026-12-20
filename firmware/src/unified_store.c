@@ -66,6 +66,10 @@ static uint32_t ud_store_audio_guard(void){
  * second (inactive) record, outside all FX/macro and kit reference fields.
  * Zero is the legacy default. Nondefault data carry a format marker. */
 #define UDS_LIVE_OFF (2u*(UD_GROUP_WIRE+UDS_META))
+#if MASHINA_HYBRID
+/* Previously zero byte in reserved record 2; old backups select one track. */
+#define UDS_HY_KEYS_OFF (UDS_LIVE_OFF+1u)
+#endif
 static uint8_t uds_live_pack(void){
     uint32_t v=ud_device.live_rx[0]|(ud_device.live_rx[1]<<2)|(ud_device.bank_on<<4)|(ud_device.bank_pick<<5);
     return v?(uint8_t)(0x80u|v):0u;
@@ -203,6 +207,9 @@ static void uds_pack(void)
         p[UD_GROUP_WIRE+26]=ud_device.kit_ref[t];
     }
     ud_store_wire[UDS_LIVE_OFF]=uds_live_pack();
+#if MASHINA_HYBRID
+    ud_store_wire[UDS_HY_KEYS_OFF]=ud_device.hybrid_keys;
+#endif
     uint8_t *p=ud_store_wire+UDS_BASE_BYTES-8;
     memset(p,0,8);p[0]=sys_load;p[1]=global_eq_on;
     for(uint32_t i=0;i<3;++i)p[2+i]=(uint8_t)global_eq_gain[i];
@@ -225,6 +232,9 @@ static int uds_validate(void)
     if(ud_store_wire[UD_GROUP_WIRE+26]!=ud_store_wire[UD_GROUP_WIRE+UDS_META+UD_GROUP_WIRE+26])return 0;
     const uint8_t *p=ud_store_wire+UDS_BASE_BYTES-8;
     if(p[0]>LOAD_ECO||p[1]>1||!uds_live_valid(ud_store_wire[UDS_LIVE_OFF]))return 0;
+    #if MASHINA_HYBRID
+    if(ud_store_wire[UDS_HY_KEYS_OFF]>HY_KEYS_LINKED)return 0;
+#endif
     for(uint32_t i=2;i<5;++i)if((int8_t)p[i]<-15||(int8_t)p[i]>15)return 0;
     uint8_t fx[UDS_FX_BYTES];uds_fx_current(ud_store_wire,fx,0);return uds_fx_decode(fx,0)&&uds_cm_valid(ud_store_wire+UDS_BASE_BYTES);
 }
@@ -239,6 +249,9 @@ static int uds_apply(void)
     }
     uint32_t f=ud_store_audio_guard();ud_panic(&ud_device);
     uds_live_apply(ud_store_wire[UDS_LIVE_OFF]);
+#if MASHINA_HYBRID
+    ud_device.hybrid_keys=ud_store_wire[UDS_HY_KEYS_OFF];
+#endif
     for(uint32_t t=0;t<UD_TRACKS;++t){
         const uint8_t *p=ud_store_wire+t*(UD_GROUP_WIRE+UDS_META);
         ud_random_forget(&ud_device,t);

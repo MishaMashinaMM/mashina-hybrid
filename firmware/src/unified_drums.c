@@ -84,6 +84,8 @@ static uint32_t ud_kind_count(uint32_t model){
 #define HYBRID_TRACKS 6u
 #define HYBRID_ROOT 48u /* MIDI note 48 = C3 */
 #define HYBRID_LOCAL_SOURCE 254u
+#define HYBRID_KEYS 27u
+enum { HY_KEYS_SELECTED, HY_KEYS_ALL, HY_KEYS_LINKED };
 /* Six logical chromatic instrument records in the first existing kit group.
  * Keep on-flash geometry stable while developing the engine. No legacy
  * group/pad trigger paths are used by HYBRID. */
@@ -139,6 +141,7 @@ typedef struct {
     #if MASHINA_HYBRID
     uint8_t hybrid_selected; /* logical track 0..5 */
     int8_t hybrid_octave;   /* local keyboard only */
+    uint8_t hybrid_keys;   /* local keyboard routing mode */
 #endif
     uint8_t live_rx[UD_TRACKS]; /* CC88/89: 0=saved RX, 1/2=temporary channel */
     uint16_t alt_phase[UD_TRACKS];
@@ -526,15 +529,17 @@ static uint32_t ud_hit_track_pad(ud_machine_t *d,uint32_t track,uint32_t p,uint3
 static uint32_t ud_hybrid_hit(ud_machine_t *d,uint32_t track,uint32_t note,uint32_t velocity,uint32_t source,uint32_t channel)
 {
     if(ud_smp_flash_busy||ud_live_muted||track>=HYBRID_TRACKS||
-       note>127u||!velocity||velocity>127u||channel>15u)return 0;
+       note>127u||!velocity||velocity>127u||
+       channel>=(source==HYBRID_LOCAL_SOURCE?HYBRID_KEYS:16u))return 0;
     const ud_pad_t *p=&d->kit[0].pad[track];
     if(!p->enabled||!ud_layer_accepts(d,&p->layer[0],velocity))return 0;
     return ud_trigger_pad_ex(d,0,track,velocity,source,channel,1u,(int32_t)note-p->note,100u);
 }
 static void ud_hybrid_release(ud_machine_t *d,uint32_t note,uint32_t source,uint32_t channel)
 {
-    /* Releases are source-, channel- and pitch-specific. A chord on the
-     * same instrument must not be cut by releasing one key. */
+    /* Local voices use physical key ID in channel; all layers of that
+     * key release together, even after a routing or octave change.
+     * External MIDI retains its source/channel/note identity. */
     for(uint32_t k=0;k<UD_VOICES;++k){
         ud_voice_t *v=&d->voice[k];
         if(!v->active||!v->gate||v->note!=note||v->source!=source||v->channel!=channel||v->fade)continue;
@@ -545,13 +550,32 @@ static void ud_hybrid_release(ud_machine_t *d,uint32_t note,uint32_t source,uint
 }
 static uint32_t ud_hybrid_local_note(const ud_machine_t *d,uint32_t key)
 {return (uint32_t)clamp((int32_t)HYBRID_ROOT+(int32_t)key+12*d->hybrid_octave,0,127);}
+static uint32_t ud_hybrid_local_mask(const ud_machine_t *d)
+{
+    uint32_t selected=d->hybrid_selected,mask=0;
+    if(selected>=HYBRID_TRACKS)return 0;
+    const ud_pad_t *p=d->kit[0].pad;
+    for(uint32_t t=0;t<HYBRID_TRACKS;++t){
+        if(!p[t].enabled||!p[t].layer[0].enabled)continue;
+        if(t==selected||d->hybrid_keys==HY_KEYS_ALL||
+           (d->hybrid_keys==HY_KEYS_LINKED&&p[t].channel==p[selected].channel))mask|=1u<<t;
+    }
+    return mask;
+}
+static uint32_t ud_hybrid_local_hit(ud_machine_t *d,uint32_t key,uint32_t note,uint32_t velocity)
+{
+    if(key>=HYBRID_KEYS)return 0;
+    uint32_t mask=ud_hybrid_local_mask(d),n=0;
+    for(uint32_t t=0;t<HYBRID_TRACKS;++t)
+        if(mask&(1u<<t))n+=ud_hybrid_hit(d,t,note,velocity,HYBRID_LOCAL_SOURCE,key);
+    return n;
+}
 #endif
 static uint32_t ud_hit_pad(ud_machine_t *d,uint32_t p,uint32_t velocity)
 {
 #if MASHINA_HYBRID
-    if(p>=27u)return 0;
-    return ud_hybrid_hit(d,d->hybrid_selected,ud_hybrid_local_note(d,p),velocity,
-                         HYBRID_LOCAL_SOURCE,d->hybrid_selected);
+    if(p>=HYBRID_KEYS)return 0;
+    return ud_hybrid_local_hit(d,p,ud_hybrid_local_note(d,p),velocity);
 #else
     return ud_hit_track_pad(d,d->multi?d->selected:0,p,velocity);
 #endif

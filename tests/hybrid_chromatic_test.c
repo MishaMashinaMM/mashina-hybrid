@@ -67,6 +67,63 @@ static void polyphony(void){
         printf("HYBRID host DSP: fx=%u active=%u weighted budget reduced to 12 reference voices\n",fx,expected);
     }
 }
+static void local_keyboard_modes(void){
+    ud_init(&ud_device);ud_enable_tracks(&ud_device);
+    ud_weighted_budget(&ud_device,UD_VOICES,UD_VOICES,0);
+    ud_device.hybrid_selected=2;
+    assert(ud_device.hybrid_keys==HY_KEYS_SELECTED);
+    assert(ud_hybrid_local_mask(&ud_device)==4u);
+    assert(ud_hit_pad(&ud_device,26,100)==1);
+    assert(find(2,74,HYBRID_LOCAL_SOURCE)->channel==26u);
+    assert(!ud_hybrid_hit(&ud_device,0,74,100,1,26));
+    ud_panic(&ud_device);
+    ud_device.hybrid_keys=HY_KEYS_ALL;
+    assert(ud_hybrid_local_mask(&ud_device)==63u);
+    assert(ud_hit_pad(&ud_device,0,100)==6);
+    assert(ud_hit_pad(&ud_device,3,100)==6);
+    assert(ud_hit_from(&ud_device,48,100,1,0)==1);
+    assert(ud_render(&ud_device,left,right)==13);
+    /* Changing selection, mode, RX and octave must not orphan held notes. */
+    ud_device.hybrid_selected=5;ud_device.hybrid_keys=HY_KEYS_SELECTED;ud_device.hybrid_octave=1;
+    ud_device.kit[0].pad[0].channel=16;
+    ud_device.kit[0].pad[1].enabled=0;
+    ud_hybrid_release(&ud_device,48,HYBRID_LOCAL_SOURCE,0);
+    for(unsigned t=0;t<6;t++){
+        assert(find(t,48,HYBRID_LOCAL_SOURCE)->fade==UD_FADE_BLOCKS);
+        assert(!find(t,51,HYBRID_LOCAL_SOURCE)->fade);
+    }
+    assert(!find(0,48,1)->fade);
+    for(unsigned i=0;i<UD_FADE_BLOCKS;i++)ud_render(&ud_device,left,right);
+    assert(ud_busy(&ud_device)==7);
+    ud_hybrid_release(&ud_device,51,HYBRID_LOCAL_SOURCE,3);
+    for(unsigned i=0;i<UD_FADE_BLOCKS;i++)ud_render(&ud_device,left,right);
+    assert(ud_busy(&ud_device)==1);
+    ud_panic(&ud_device);
+    ud_device.hybrid_keys=HY_KEYS_LINKED;
+    ud_device.hybrid_octave=0;
+    ud_device.kit[0].pad[0].channel=6;
+    ud_device.kit[0].pad[1].channel=6; /* disabled */
+    ud_device.kit[0].pad[2].channel=6;
+    ud_device.kit[0].pad[3].channel=0; /* ANY: no implicit link */
+    ud_device.kit[0].pad[4].channel=6;
+    ud_device.kit[0].pad[4].layer[0].enabled=0;
+    ud_device.kit[0].pad[5].retrigger=0; /* one shot */
+    assert(ud_hybrid_local_mask(&ud_device)==37u);
+    assert(ud_hit_pad(&ud_device,17,100)==3);
+    assert(ud_render(&ud_device,left,right)==3);
+    ud_hybrid_release(&ud_device,65,HYBRID_LOCAL_SOURCE,17);
+    assert(find(0,65,HYBRID_LOCAL_SOURCE)->fade);
+    assert(find(2,65,HYBRID_LOCAL_SOURCE)->fade);
+    assert(!find(5,65,HYBRID_LOCAL_SOURCE)->fade);
+    ud_panic(&ud_device);
+    ud_device.hybrid_selected=3;
+    assert(ud_hybrid_local_mask(&ud_device)==8u);
+    ud_device.hybrid_keys=HY_KEYS_ALL;
+    assert(ud_hybrid_local_mask(&ud_device)==45u);
+    assert(ud_hit_from(&ud_device,48,100,1,5)==4); /* external ANY + linked CH6 */
+    ud_panic(&ud_device);
+    puts("PASS: SELECTED/ALL/LINKED, disabled tracks, local chord releases after edits, one-shot and independent MIDI RX");
+}
 /* Compare actual post-gain rendered audio, not just the parameter bytes.
  * The modulator is on another channel and is never separately triggered. */
 static void cross_synthesis(void){
@@ -176,6 +233,7 @@ int main(void){
     memcpy(wire,"UDK8",4);
     assert(ud_kit_load(&ud_device,wire,sizeof wire)!=0);
     assert(ud_device.kit[0].pad[5].channel==16);
+    local_keyboard_modes();
     polyphony();
     cross_synthesis();
     puts("PASS: six chromatic tracks, pitch octaves, shared sample and MIDI routing, isolated gate release, full keyboard, HYBRID kit validation");

@@ -1,5 +1,5 @@
-# MASHINA HYBRID v0.3-test1
-Refined DSP and partial screen update hardware-test build — product ID **FM-1_923**, loader ota-FM-1_923.
+# MASHINA HYBRID v0.4-test1
+Local keyboard layering hardware-test build — product ID **FM-1_924**, loader ota-FM-1_924.
 
 ## Install
 - Before flashing, export a complete backup with the Web Library for the firmware currently on the FM1. Keep that backup and a known-good recovery package. HYBRID imports its own v0.2 HSB2 complete backups; other MASHINA firmware backup formats remain incompatible.
@@ -15,6 +15,15 @@ Refined DSP and partial screen update hardware-test build — product ID **FM-1_
 3. Test MIDI channels 1–6 independently. On the ENV track page assign the same MIDI channel to several tracks, then play chords. Use ENV repeatedly to navigate track/mix/velocity/performance pages. LFO opens the six-track overview; press LFO again for the selected instrument’s LFO controls. SEQ browses samples; PLAY auditions.
 4. Test GATED (key release ends a voice) and ONE SHOT (key release does not end a voice) on the track page. Test two notes held, then release just one. Change sample slot and ROOT; verify the expected pitch.
 5. Test SAVE ALL and reboot. Confirm that the selected instrument setup and samples are still present.
+
+## Built-in keyboard routing
+Open GLO and turn SELECT to KEYBOARD. Turn K1 to choose:
+- **SELECTED:** only the selected enabled track plays (default).
+- **ALL:** all enabled tracks play each panel note, regardless of MIDI RX.
+- **LINKED:** all enabled tracks with the same RX setting as the selected track play. ANY links only to other ANY tracks.
+The highlighted track numbers show the active targets; the underline marks the selected track. PRESET changes the selected track. ALL and LINK appear in the instrument header on editing pages. Disabled tracks are excluded; each instrument retains its own sample, root, playback mode and effects. External USB, TRS and Bluetooth MIDI use their existing RX routing.
+Hold two keys, release one, then change routing/track/octave while holding the second. The remaining key must release its original voices when lifted (one-shots continue normally). Each layered note requests one voice per enabled target, subject to the adaptive polyphony budget.
+The mode is global: SAVE ALL and complete backups retain it; individual USER setups do not change it. Older HSB2 backups restore SELECTED.
 
 ## Editing sounds while playing
 Press EDIT repeatedly (or turn SELECT) to navigate the five pages. PRESET selects a track without leaving the page.
@@ -46,11 +55,11 @@ Repeat each group several times, pause if there is crackling or persistent noise
 1. Open Web Library from the installer. Connect FM1 and read all data before editing. Export a JSON backup plus complete .MSB.
 2. Copy .MSB to the FAT32 stick's root folder `MASHINA-HYBRID`. Sample-only BANK.SMP files use the same folder.
 3. Connect the stick via a compatible powered OTG adapter. On FM1 select GLO > USB STORAGE, OCT+ to browse, PRESET to select .MSB, then OCT+ twice to confirm. Wait for BACKUP VERIFIED. Do not disconnect power or USB. The restore should not reboot.
-4. Confirm samples, all eight USER slots, six instrument mappings, current performance, and CC macros. System preferences and pairing credentials are not in .MSB. The sample-only SMP4 format and v0.2 HSB2 complete backups are accepted. New settings (extended time, MOD TUNE, PM/FOLD) are not readable by the old v0.2 firmware.
+4. Confirm samples, all eight USER slots, six instrument mappings, current performance, and CC macros. System preferences and pairing credentials are not in .MSB. The sample-only SMP4 format and v0.2 HSB2 complete backups are accepted. New sound settings (extended time, MOD TUNE, PM/FOLD) are not readable by the old v0.2 firmware. Older firmware will not restore the new keyboard mode.
 5. When complete, reboot manually to confirm persistence.
 
 ## Display regression
 Switch tracks with PRESET or SEL on EDIT, ENV, track FX and LFO pages. Track selection must update the title, old/new track badges and only changed control cards or sample labels (no full-screen clear). The emulator instrumentation verifies this across all those pages.
 
 ## Known scope
-The stretch/granular algorithm is lightweight overlapping grains, not a phase vocoder; pitch-shifting and time stretching can produce audible grain artifacts, especially on transient material. Advanced modes have higher provisional weighted cost. Live post-FX cross-track audio routing, FM and recording/resampling are not yet implemented. Stage 4 retains HYG2/HYK2/HSB2 and HY/9. The new fields use previously unused bits and extended values, so v0.2 backups remain importable. SMP4 sample banks remain compatible. Hardware stability and actual polyphony need FM1 testing.
+The stretch/granular algorithm is lightweight overlapping grains, not a phase vocoder; pitch-shifting and time stretching can produce audible grain artifacts, especially on transient material. Advanced modes have higher provisional weighted cost. Live post-FX cross-track audio routing, FM and recording/resampling are not yet implemented. Stage 5 retains HYG2/HYK2/HSB2 and HY/9. The new fields use previously unused bits and extended values, so v0.2 backups remain importable. SMP4 sample banks remain compatible. Hardware stability and actual polyphony need FM1 testing.

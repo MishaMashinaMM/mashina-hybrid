@@ -8,12 +8,12 @@ out=root/"build/hybrid-device-installer"
 if out.exists():
     shutil.rmtree(out)
 fw=out/"firmware";fw.mkdir(parents=True)
-name="mashina-hybrid-0.3-test1.fwsc"
+name="mashina-hybrid-0.4-test1.fwsc"
 raw=(root/"build"/name).read_bytes()
 assert b"FELUCCA-LOADER-1" in raw
 digest=hashlib.sha256(raw).hexdigest()
 (fw/name).write_bytes(raw)
-(fw/"manifest.json").write_text(json.dumps({"product":"FM-1_923","version":"v0.3-test1","file":name,"sha256":digest,"commit":os.environ.get("GITHUB_SHA","local")},indent=2))
+(fw/"manifest.json").write_text(json.dumps({"product":"FM-1_924","version":"v0.4-test1","file":name,"sha256":digest,"commit":os.environ.get("GITHUB_SHA","local")},indent=2))
 (fw/"SHA256SUMS").write_text(digest+"  "+name+"\n")
 for f in ("LICENSE","LICENSING.md"): shutil.copy(root/f,fw/f)
 shutil.copytree(root/"LICENSES",fw/"LICENSES")
@@ -38,8 +38,8 @@ guide=(root/"docs/HYBRID-HARDWARE-TEST.md").read_text()
 subprocess.run(["node","--input-type=module","-e",'''
 import fs from 'node:fs';import assert from 'node:assert/strict';
 import {Package,productOf,logicalImage} from './fm1pkg.mjs';
-const raw=new Uint8Array(fs.readFileSync('firmware/mashina-hybrid-0.3-test1.fwsc'));
-const p=new Package(raw);assert.equal(productOf(raw),'FM-1_923');assert.equal(p.product,'FM-1_923');
+const raw=new Uint8Array(fs.readFileSync('firmware/mashina-hybrid-0.4-test1.fwsc'));
+const p=new Package(raw);assert.equal(productOf(raw),'FM-1_924');assert.equal(p.product,'FM-1_924');
 assert.equal(p.flashSize,0x93000);assert.equal(p.app.size,0x54A90);assert.equal(p.appBase,0x4000);assert.equal(p.appOff,0x4120);
 assert.ok(p.entries.some(e=>e.name==='ota.bin'));const image=logicalImage(raw);assert.equal(image.length,raw.length-20);
 const starter=fs.readFileSync('emu/starter-samples.bin');

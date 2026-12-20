@@ -1087,9 +1087,8 @@ static void key_on(uint32_t k, track_t *t)
 #if MASHINA_HYBRID
     if(k<27u&&!ud_save_quiet&&!ud_smp_flash_busy&&!usb_bank_active){
         kb_note[k]=(uint8_t)ud_hybrid_local_note(&ud_device,k);
-        kb_trk[k]=ud_device.hybrid_selected;
         last_note=kb_note[k];last_note_serial++;
-        ud_hybrid_hit(&ud_device,kb_trk[k],kb_note[k],100,HYBRID_LOCAL_SOURCE,kb_trk[k]);
+        ud_hybrid_local_hit(&ud_device,k,kb_note[k],100);
     }else kb_note[k]=KB_SILENT;
 #else
     if(k<UD_PADS&&!ud_save_quiet&&!ud_smp_flash_busy&&!usb_bank_active){
@@ -1225,7 +1224,7 @@ static void keyboard_block(void)
         if(cur&(1u<<k)){
             if(!kb_asleep)key_on(k,&trk[0]);else kb_note[k]=KB_SILENT;
         }else if(kb_note[k]!=KB_SILENT){
-            ud_hybrid_release(&ud_device,kb_note[k],HYBRID_LOCAL_SOURCE,kb_trk[k]);
+            ud_hybrid_release(&ud_device,kb_note[k],HYBRID_LOCAL_SOURCE,k);
             kb_note[k]=KB_SILENT;
         }
     }

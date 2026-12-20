@@ -299,7 +299,11 @@ static void ud_ui_change(uint32_t k,uint32_t f,int32_t delta)
     ud_ui_dirty=1;
 }
 /* Four-track runtime controls; complete current performance storage. */
-enum { UDG_MIX,UDG_PADS,UDG_TUNE,UDG_SEND,UDG_EQ,UDG_SYS,UDG_BT,
+enum { UDG_MIX,UDG_PADS,UDG_TUNE,UDG_SEND,UDG_EQ,UDG_SYS,
+#if MASHINA_HYBRID
+    UDG_KEYS,
+#endif
+    UDG_BT,
 #if SQ_USB_BANK_RUNTIME
     UDG_USB_STORAGE,
 #endif
@@ -353,7 +357,11 @@ static uint32_t ud_text_sig(const char *s,uint32_t seed)
 {
     return str_hash(seed,s);
 }
-static const char *const udg_pages[]={"MIXER","PAD MIXER","TUNING","SENDS","EQ","SYSTEM","BLUETOOTH"
+static const char *const udg_pages[]={"MIXER","PAD MIXER","TUNING","SENDS","EQ","SYSTEM",
+#if MASHINA_HYBRID
+    "KEYBOARD",
+#endif
+    "BLUETOOTH"
 #if SQ_USB_BANK_RUNTIME
     ,"USB STORAGE"
 #endif
@@ -384,6 +392,9 @@ static void udg_input(void)
     if(d&&udg_page==UDG_PADS){
         udg_group=clamp((int32_t)udg_group+d,0,3);ud_ui_dirty=1;
     }
+    #if MASHINA_HYBRID
+    if(d&&udg_page==UDG_KEYS)hybrid_select_track(d);
+    #endif
     d=panel_enc(EN_ALGO);
     if(d&&udg_page<=UDG_SEND){udg_track=(uint8_t)clamp((int32_t)udg_track+d,0,UD_TRACKS-1);ui.force=1;ud_ui_dirty=1;}
     if(d&&udg_page==UDG_BT){
@@ -433,6 +444,9 @@ static void udg_input(void)
             else global_eq_on=clamp(global_eq_on+d,0,1);
             break;
         case UDG_SYS:if(k==0)sys_load=LOAD_ECO-clamp((int32_t)udg_load+d,0,2);break;
+#if MASHINA_HYBRID
+        case UDG_KEYS:if(k==0)ud_device.hybrid_keys=(uint8_t)clamp((int32_t)ud_device.hybrid_keys+d,0,HY_KEYS_LINKED);break;
+#endif
         case UDG_BT:
 #if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
             irq_restore(lock);if(k!=2){uint8_t force=ui.force;ble_page_knob(k,d);ui.force=force;}ud_ui_dirty=1;continue;
@@ -459,6 +473,9 @@ static void udg_footer(void)
         "K1-K4: EFFECT SENDS",
         "K1-3: GAIN / K4: EQ ON/OFF",
         "K1: LOAD / CPU & POLY: INFO",
+#if MASHINA_HYBRID
+        "K1: MODE / PRESET: TRACK",
+#endif
         "ALGORITHM: DEVICE / K: RADIO, LINK"
 #if SQ_USB_BANK_RUNTIME
         ,"OCT+ BROWSE"
@@ -605,6 +622,34 @@ static void udg_draw(void)
         draw_text_line(4,145,232,&AF_S,"MSB: FULL RESTORE",T_TEXT,T_BG,0);
         if(usb_bank_host)draw_text_line(4,176,232,&AF_S,"OCT- EXIT USB HOST",T_VALUE,T_BG,0);
         udg_footer();return;
+    }
+#endif
+#if MASHINA_HYBRID
+    if(udg_page==UDG_KEYS){
+        static const char *const names[]={"SELECTED","ALL","LINKED"};
+        static const char *const descriptions[]={"Selected track only","All enabled tracks","Same RX as selected track"};
+        uint32_t mode=ud_device.hybrid_keys,mask=ud_hybrid_local_mask(&ud_device);
+        if(mode>HY_KEYS_LINKED)mode=HY_KEYS_SELECTED;
+        if(full){
+            lcd_fill(0,0,240,240,T_BG);
+            draw_text_line(4,5,232,&AF_M,"KEYBOARD",T_TEXT,T_BG,0);
+            draw_text_line(4,95,232,&AF_S,"LOCAL KEY TARGETS",T_TEXT,T_BG,0);
+            draw_text_line(4,172,232,&AF_S,"External MIDI RX unchanged",T_TEXT,T_BG,0);
+            udg_footer();
+        }
+        cv_begin(240,60,T_BG);
+        cv_text(4,1,&AF_S,"K1 MODE",T_TEXT);
+        cv_text_r(236,1,&AF_M,names[mode],T_VALUE,T_BG);
+        cv_text(4,32,&AF_S,descriptions[mode],T_TEXT);
+        ud_cv_region(0,30,&ud_glo_cache[0],full);
+        for(uint32_t t=0;t<HYBRID_TRACKS;++t){
+            uint16_t bg=mask&(1u<<t)?T_VALUE:RGB(36,36,36),fg=mask&(1u<<t)?T_INK:T_MID;
+            cv_begin(37,38,bg);fmt_int(b,t+1);
+            cv_text_in(0,3,37,&AF_M,b,fg,bg);
+            if(ud_device.hybrid_selected==t)cv_rect(3,31,31,3,fg);
+            ud_cv_region(3+39*t,120,&ud_glo_cache[1+t],full);
+        }
+        return;
     }
 #endif
     if(udg_page==UDG_BT){
@@ -1107,7 +1152,11 @@ static void ud_ui_pad_header(int full){
     char b[24],n[8];
 #if MASHINA_HYBRID
     str_cpy(b,"HYBRID / TRACK ",sizeof b);fmt_int(b+str_len(b),ud_ui_pad+1);
-    cv_begin(240,24,T_BG);cv_text_in(3,1-AF_M_CAP_Y,234,&AF_M,b,T_TEXT,T_BG);
+    cv_begin(240,24,T_BG);
+    if(ud_device.hybrid_keys!=HY_KEYS_SELECTED){
+        cv_text_in(3,1-AF_M_CAP_Y,183,&AF_M,b,T_TEXT,T_BG);
+        cv_text_r(237,5,&AF_S,ud_device.hybrid_keys==HY_KEYS_ALL?"ALL":"LINK",T_VALUE,T_BG);
+    }else cv_text_in(3,1-AF_M_CAP_Y,234,&AF_M,b,T_TEXT,T_BG);
     ud_cv_region(0,0,&hy_header_cache[0],full);
     const ud_kit_t *kit=&ud_device.kit[0];
     for(uint32_t p=0;p<HYBRID_TRACKS;++p){

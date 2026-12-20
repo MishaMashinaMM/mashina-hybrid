@@ -25,6 +25,7 @@ async function boot(image){
 }
 let {e,nor,p,validate}=await boot();
 assert.equal(e.web_hybrid_tracks(),6);
+assert.equal(e.web_hybrid_keyboard_mode(),0);
 assert.equal(e.web_ud_smp_slots(),32);
 for(let t=0;t<6;t++){
  assert.equal(e.web_hybrid_root(t),48);
@@ -72,6 +73,7 @@ assert.notEqual(restore(old),0);
 const damaged=msb.slice();damaged[damaged.length-1]^=1;assert.notEqual(restore(damaged),0);
 assert.deepEqual(nor,untouched,'bad backups must not write flash');
 assert.equal(restore(msb),0);
+assert.equal(e.web_hybrid_keyboard_mode(),0);
 assert.equal(e.web_hybrid_root(5),60);assert.equal(e.web_hybrid_rx(5),16);
 assert.equal(e.web_ud_track_get(0,5,0,3),31);assert.equal(e.web_ud_smp_length(31),4);
 for(const [f,v] of advanced)assert.equal(e.web_ud_track_get(0,5,0,f),v);
@@ -113,3 +115,49 @@ button(FX);switchTrack('track FX',20000,true);
 button(LFO);switchTrack('track overview');
 button(LFO);switchTrack('track LFO',20000);
 
+
+// Actual built-in panel keys, via the firmware keyboard scan and GLO knobs.
+({e,nor,p,validate}=await boot());
+frames(120);
+const GLO=5,SELECT=0,K1=3;
+button(GLO);e.web_enc(SELECT,2);frames(); // EQ -> SYSTEM -> KEYBOARD
+assert.equal(e.web_hybrid_keyboard_mode(),0);
+assert.equal(e.web_hybrid_keyboard_targets(),1);
+e.web_enc(K1,1);frames();
+assert.equal(e.web_hybrid_keyboard_mode(),1);
+assert.equal(e.web_hybrid_keyboard_targets(),63);
+e.web_keys(1);e.web_render(128);
+for(let t=0;t<6;t++)assert.equal(e.web_ud_track_busy(t),1,'ALL first key');
+e.web_keys(1|8);e.web_render(128);
+for(let t=0;t<6;t++)assert.equal(e.web_ud_track_busy(t),2,'ALL chord');
+e.web_keys(8);e.web_render(1024);
+for(let t=0;t<6;t++)assert.equal(e.web_ud_track_busy(t),1,'release one layered key');
+e.web_keys(0);e.web_render(1024);
+assert.equal(e.web_ud_device_busy(),0);
+// External routing unchanged even in ALL mode.
+e.web_ud_device_midi(1,0x92,48,100);e.web_render(128);
+assert.equal(e.web_ud_device_busy(),1);assert.equal(e.web_ud_track_busy(2),1);
+e.web_ud_device_panic();e.web_render(1024);
+assert.equal(e.web_ud_track_set(0,2,0,45,1),0);
+assert.equal(e.web_ud_track_set(0,4,0,45,1),0);
+e.web_enc(K1,1);frames();
+assert.equal(e.web_hybrid_keyboard_mode(),2);
+assert.equal(e.web_hybrid_keyboard_targets(),21);
+e.web_keys(1);e.web_render(128);
+for(let t=0;t<6;t++)assert.equal(e.web_ud_track_busy(t),t%2===0?1:0,'LINKED');
+const clears=e.web_screen_metrics(0);
+e.web_enc(PRESET,1);frames(1); // select CH2 while holding the linked note
+assert.equal(e.web_hybrid_keyboard_targets(),2);
+assert.equal(e.web_screen_metrics(0),clears,'KEYBOARD selection does not clear screen');
+e.web_keys(0);e.web_render(1024);
+assert.equal(e.web_ud_device_busy(),0,'release original routes after selection change');
+const keysBackup=await captureComplete(p,validate);
+const keysMSB=encodeMSB(keysBackup,validate);
+({e,nor,p,validate}=await boot());
+assert.equal(e.web_hybrid_keyboard_mode(),0);
+assert.equal(restore(keysMSB),0);
+assert.equal(e.web_hybrid_keyboard_mode(),2);
+assert.deepEqual((await captureComplete(p,validate)).kits,keysBackup.kits);
+({e,nor,p,validate}=await boot(nor.slice()));
+assert.equal(e.web_hybrid_keyboard_mode(),2);
+console.log('PASS: GLO keyboard modes, physical layered chords and release, external MIDI independence, HSB2 restore and reboot');

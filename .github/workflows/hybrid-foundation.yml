@@ -1,0 +1,36 @@
+name: HYBRID foundation checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hybrid-foundation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native-storage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check flash ownership and guarded bank transactions
+        run: |
+          python3 tests/expanded_sampler_map_test.py
+          python3 tests/drum_sampler_starter_package_test.py /tmp/sampler-mock.fwsc
+          cc -O2 tests/drum_sampler_loader_test.c -o /tmp/sampler-loader
+          /tmp/sampler-loader /tmp/sampler-mock.fwsc
+          cc -O2 -Wall -Wextra tests/drum_smp_bank_test.c -DSMP_EXPANDED_HOST_TEST=1 -o /tmp/smp-bank
+          /tmp/smp-bank
+          cc -O2 -Wall -Wextra tests/drum_sampler_kit_test.c -o /tmp/smp-kit
+          /tmp/smp-kit
+          cc -O2 -Wall -Wextra tests/drum_smp_long_play_test.c -o /tmp/smp-play
+          /tmp/smp-play
+          cc -O2 -Wall -Wextra tests/sequencer_usb_bank_test.c -o /tmp/smp-usb
+          /tmp/smp-usb
+      - name: Check inherited adaptive voice masks
+        run: |
+          cc -O2 -Wall -Wextra -DUD_VOICES=60 tests/drum_sampler_voice_mask_test.c -o /tmp/voice-mask
+          /tmp/voice-mask
